@@ -178,12 +178,12 @@ export function NextFacts({
     eta && match.scheduled ? Math.round((new Date(eta).getTime() - new Date(match.scheduled).getTime()) / 60_000) : 0;
   const until = fmtUntil(eta ?? match.scheduled, now, t);
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <span className="fact">{matchLabel(match)}</span>
       <span className="inline-flex items-center gap-1" aria-label={t.next}>
-        <Clock className="h-4 w-4 text-primary" />
+        <Clock className="h-3.5 w-3.5 text-primary" />
         {late >= 3 && (
-          <span className="text-sm text-muted-foreground line-through">{fmtTime(match.scheduled, t.locale)}</span>
+          <span className="text-xs text-muted-foreground line-through">{fmtTime(match.scheduled, t.locale)}</span>
         )}
         <span className="fact">
           {late >= 3 ? "~" : ""}
@@ -192,15 +192,15 @@ export function NextFacts({
       </span>
       {match.field && (
         <span className="inline-flex items-center gap-1 font-semibold">
-          <MapPin className="h-4 w-4 text-primary" /> {match.field}
+          <MapPin className="h-3.5 w-3.5 text-primary" /> {match.field}
         </span>
       )}
       {queue &&
         (queue.ahead === 0 ? (
-          <span className="rounded bg-primary px-1.5 py-0.5 text-sm font-bold text-primary-foreground">{t.upNext}</span>
+          <span className="rounded bg-primary px-1.5 py-0.5 text-xs font-bold text-primary-foreground">{t.upNext}</span>
         ) : (
           <span className="inline-flex items-center gap-1 font-semibold">
-            <Hourglass className="h-4 w-4 text-primary" /> {t.matchesAhead(queue.ahead)}
+            <Hourglass className="h-3.5 w-3.5 text-primary" /> {t.matchesAhead(queue.ahead)}
           </span>
         ))}
       {until && <span className="font-semibold text-primary">{until}</span>}
@@ -225,34 +225,47 @@ export function MatchList({
 }) {
   const now = useNow();
   if (!matches.length) return null;
-  const nextId = matches.find((m) => !matchStarted(m))?.id;
+  const nextIdx = matches.findIndex((m) => !matchStarted(m));
+  const split = nextIdx < 0 ? matches.length : nextIdx;
+  const played = matches.slice(0, split);
+  const next = nextIdx < 0 ? null : matches[nextIdx];
+  const later = nextIdx < 0 ? [] : matches.slice(nextIdx + 1);
+
+  // Three groups, each with a heading + its own state style (past / active /
+  // future) so old, current and upcoming read apart on a dark theme.
+  const groups: { key: string; label: string; state: string; rows: Match[] }[] = [
+    { key: "played", label: t.groupPlayed(played.length), state: "state-past", rows: played },
+    { key: "next", label: t.next, state: "state-active", rows: next ? [next] : [] },
+    { key: "later", label: t.groupLater(later.length), state: "state-future", rows: later },
+  ];
+
   return (
-    <section className="rounded-lg border border-border bg-card">
-      {title && <header className="border-b border-border/60 px-3 py-2 text-sm font-semibold">{title}</header>}
-      <ul className="divide-y divide-border/50">
-        {matches.map((m) => (
-          <li
-            key={m.id}
-            className={cn(
-              "px-3 py-2",
-              m.id === nextId && "state-active border-l-4",
-              matchStarted(m) && m.id !== nextId && "bg-muted/20",
-            )}
-          >
-            {m.id === nextId ? (
-              <NextFacts match={m} queue={queue ?? null} now={now} t={t} />
-            ) : (
-              <div className="flex items-center gap-x-3 text-sm">
-                <span className="fact">{matchLabel(m)}</span>
-                <span className="text-muted-foreground">{fmtTime(m.started ?? m.scheduled, t.locale)}</span>
-                {m.field && <span className="truncate text-muted-foreground">{m.field}</span>}
-                <span className="ml-auto">{matchStarted(m) && <Result match={m} teamId={teamId} t={t} />}</span>
-              </div>
-            )}
-            <Teams match={m} teamId={teamId} t={t} />
-          </li>
+    <section className="space-y-3">
+      {title && <h2 className="text-sm font-semibold">{title}</h2>}
+      {groups
+        .filter((g) => g.rows.length)
+        .map((g) => (
+          <div key={g.key}>
+            <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">{g.label}</h3>
+            <ul className="space-y-1.5">
+              {g.rows.map((m) => (
+                <li key={m.id} className={cn("rounded-md border border-l-4 px-3 py-2", g.state)}>
+                  {g.key === "next" ? (
+                    <NextFacts match={m} queue={queue ?? null} now={now} t={t} />
+                  ) : (
+                    <div className="flex items-center gap-x-3 text-sm">
+                      <span className="fact">{matchLabel(m)}</span>
+                      <span className="text-muted-foreground">{fmtTime(m.started ?? m.scheduled, t.locale)}</span>
+                      {m.field && <span className="truncate text-muted-foreground">{m.field}</span>}
+                      <span className="ml-auto">{g.key === "played" && <Result match={m} teamId={teamId} t={t} />}</span>
+                    </div>
+                  )}
+                  <Teams match={m} teamId={teamId} t={t} />
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
-      </ul>
     </section>
   );
 }

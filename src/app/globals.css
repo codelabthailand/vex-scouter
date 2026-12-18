@@ -152,15 +152,21 @@
 @utility state-active {
   @apply border-primary bg-primary/15;
 }
+/* Rows in a timeline: past = grey fill, active = primary, future = dashed. */
 
 /* Already played / finished: muted box only — chips keep their alliance
    colours (owner: full grey hid which side we were on). */
 @utility state-past {
-  @apply border-border bg-muted/40;
+  @apply border-border border-l-muted-foreground/50 bg-muted/50;
+}
+
+/* Not played yet, not next: no fill, dashed outline. */
+@utility state-future {
+  @apply border-dashed border-border bg-transparent;
 }
 
 /* Monitor type scale — ONE size for every number/time/match code
    (owner: no per-spot text-lg; change it here). */
 @utility fact {
-  @apply font-mono text-base font-semibold tabular-nums;
+  @apply font-mono text-sm font-semibold tabular-nums;
 }

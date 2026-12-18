@@ -68,6 +68,8 @@ const th = {
   ties: "เสมอ",
   skills: "Skills",
   skillsTries: (n: number) => `ทำ ${n} ครั้ง`,
+  groupPlayed: (n: number) => `แข่งแล้ว · ${n}`,
+  groupLater: (n: number) => `ยังไม่ถึง · ${n}`,
 };
 
 const en: typeof th = {
@@ -129,6 +131,8 @@ const en: typeof th = {
   ties: "Tied",
   skills: "Skills",
   skillsTries: (n) => `${n} tries`,
+  groupPlayed: (n) => `Played · ${n}`,
+  groupLater: (n) => `Coming up · ${n}`,
 };
 
 export type MonitorText = typeof th;

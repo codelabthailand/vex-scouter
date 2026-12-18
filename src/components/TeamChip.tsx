@@ -23,6 +23,7 @@ export function TeamChip({
   team,
   alliance = "none",
   highlight = false,
+  variant = "chip",
   program,
   seasonId,
   eventId,
@@ -42,6 +43,8 @@ export function TeamChip({
   alliance?: Alliance;
   /** Our own team — bold outline so it stands out in a row. */
   highlight?: boolean;
+  /** "plain" = no box/border (screen titles); "chip" = pill (default). */
+  variant?: "chip" | "plain";
   className?: string;
 }) {
   const openTeam = useOpenTeamStats();
@@ -60,9 +63,9 @@ export function TeamChip({
           }
         : {})}
       className={cn(
-        "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border px-2 py-1 text-left",
-        ALLIANCE_CHIP[alliance],
-        highlight && "ring-2 ring-primary/60",
+        "inline-flex min-w-0 max-w-full items-center gap-1.5 text-left",
+        variant === "chip" ? ["rounded-md border px-2 py-1", ALLIANCE_CHIP[alliance]] : "border-0 bg-transparent p-0",
+        variant === "chip" && highlight && "ring-2 ring-primary/60",
         clickable && "cursor-pointer transition-[filter] hover:brightness-110 hover:underline",
         className,
       )}

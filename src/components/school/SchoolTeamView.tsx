@@ -47,7 +47,7 @@ export function SchoolTeamView({
     <>
       <AppHeader
         back
-        title={<TeamChip team={selfRef(target, roster)} highlight />}
+        title={<TeamChip team={selfRef(target, roster)} variant="plain" />}
         subtitle={cached?.event.name}
       />
       <TeamStatsBody key={number} target={target} onRoster={setRoster} />
