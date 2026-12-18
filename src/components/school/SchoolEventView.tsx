@@ -13,12 +13,14 @@ import {
   fmtRange,
   fmtTime,
   matchLabel,
+  accentOf,
   matchStarted,
   readLocal,
   writeLocal,
 } from "@/lib/school-match";
 import { LiveDot, ProgramLogo, RefreshButton } from "./parts";
 import { AppHeader } from "@/components/AppHeader";
+import { useMonitorSettings } from "@/lib/monitor-settings";
 import { EventStats, MatchList, MatchScope, NextFacts, PlayedAt, Result, Teams } from "./match-parts";
 
 const REFRESH_MS = 30_000;
@@ -32,7 +34,17 @@ const REFRESH_MS = 30_000;
  * `team` set = "My team" mode: that team only + its full schedule.
  * Fresh fetch on open, then every 30 s while the event is live.
  */
-export function SchoolEventView({ eventId, team }: { eventId: number; team: string | null }) {
+export function SchoolEventView({
+  eventId,
+  team,
+  mine = false,
+}: {
+  eventId: number;
+  team: string | null;
+  /** Only the teams picked in Settings → Teams I coach. */
+  mine?: boolean;
+}) {
+  const { settings } = useMonitorSettings();
   const { t } = useMonitorText();
   const cacheKey = `vex-scout:school-event:${eventId}`;
   const [data, setData] = useState<SchoolEventDetail | null>(null);
@@ -64,7 +76,8 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
   useEffect(() => {
     const cached = readLocal<SchoolEventDetail>(cacheKey);
     if (cached) setData(cached);
-    void load(true);
+    // Server decides by data age (live: seconds; finished: a day).
+    void load(false);
   }, [cacheKey, load]);
 
   const live = data?.timing === "live";
@@ -80,7 +93,11 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
   // Soonest next match first; teams that are done go last.
   const teams = useMemo(() => {
     const all = data?.teams ?? [];
-    const picked = team ? all.filter((x) => x.team.number === team) : [];
+    const picked = team
+      ? all.filter((x) => x.team.number === team)
+      : mine
+        ? all.filter((x) => settings.myTeams.includes(x.team.number))
+        : [];
     const nextOf = (x: TeamAtEvent) => x.matches.find((m) => !matchStarted(m));
     return [...(picked.length ? picked : all)].sort((a, b) => {
       const na = nextOf(a);
@@ -90,7 +107,7 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
       const tb = new Date(nb?.scheduled ?? 0).getTime();
       return ta - tb || a.team.number.localeCompare(b.team.number, undefined, { numeric: true });
     });
-  }, [data, team]);
+  }, [data, team, mine, settings.myTeams]);
   const single = team && teams.length === 1 ? teams[0] : null;
 
   return (
@@ -192,12 +209,12 @@ function TeamCard({
   };
 
   return (
-    <article className="flex flex-col rounded-lg border border-border bg-card">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-t-lg border-b border-border/60 bg-muted/50 px-3 py-2">
+    <article data-accent={accentOf(team.number)} className="accent-card flex flex-col overflow-hidden rounded-lg border bg-card">
+      <header className="accent-head flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
         <TeamChip
           team={self}
           className="text-base"
-          highlight
+          variant="plain"
           program={team.program}
           seasonId={data.seasonId}
           eventId={data.event.id}

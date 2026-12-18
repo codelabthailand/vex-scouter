@@ -49,6 +49,7 @@ export async function getEventTeams(eventId: number): Promise<Team[]> {
 export async function getTeamMatchesAtEvent(
   eventId: number,
   teamId: number,
+  revalidate = 60,
 ): Promise<Match[]> {
   // Matches live under each division (the event-level route doesn't exist).
   // Fan out across the event's divisions and merge.
@@ -63,7 +64,7 @@ export async function getTeamMatchesAtEvent(
         { "team[]": teamId },
         MatchSchema,
         {
-          revalidate: 60,
+          revalidate,
           tags: [
             `event:${eventId}`,
             `event:${eventId}:matches:team:${teamId}`,
@@ -78,13 +79,13 @@ export async function getTeamMatchesAtEvent(
 }
 
 // All skills runs at this event (across teams + divisions).
-export async function getEventSkills(eventId: number): Promise<Skill[]> {
+export async function getEventSkills(eventId: number, revalidate = 60): Promise<Skill[]> {
   return reGetAllPaged(
     `/events/${eventId}/skills`,
     {},
     SkillSchema,
     {
-      revalidate: 60,
+      revalidate,
       tags: [`event:${eventId}`, `event:${eventId}:skills`],
     },
     5,
@@ -183,13 +184,14 @@ export async function getEventTeamStats(
 export async function getDivisionRankings(
   eventId: number,
   divisionId: number,
+  revalidate = 5 * 60,
 ): Promise<Ranking[]> {
   return reGetAllPaged(
     `/events/${eventId}/divisions/${divisionId}/rankings`,
     {},
     RankingSchema,
     {
-      revalidate: 5 * 60,
+      revalidate,
       tags: [
         `event:${eventId}`,
         `event:${eventId}:div:${divisionId}:rankings`,

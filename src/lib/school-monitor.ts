@@ -11,12 +11,19 @@ import { findCurrentSeason } from "@/lib/robotevents/season";
 import { findProgram, type ProgramCode } from "@/lib/robotevents/programs";
 import { mapWithConcurrency } from "@/lib/robotevents/pool";
 import type { EventRef, Match, Ranking, Skill } from "@/lib/robotevents/schemas";
-import { divisionDelay, matchLabel, matchStarted, queueFor, summarizeSkills } from "@/lib/school-match";
+import {
+  DATA_AGE,
+  divisionDelay,
+  matchLabel,
+  matchStarted,
+  queueFor,
+  summarizeSkills,
+  timingOf,
+} from "@/lib/school-match";
 import {
   SCHOOL_PREFIXES,
   expandPrefix,
   type DivisionNow,
-  type EventTiming,
   type SchoolEventDetail,
   type SchoolEventInfo,
   type SchoolEventItem,
@@ -35,18 +42,20 @@ import {
  * `fresh` bypasses the in-memory memo and the fetch data cache.
  */
 
-const HOUR = 60 * 60 * 1000;
 const EVENTS_TTL = 10 * 60_000;
-const DETAIL_TTL = 20_000;
+const MIN_FRESH = 15_000;
 
 /* ───────────── small helpers ───────────── */
 
-function memoize<T>(ttl: number) {
+function memoize<T>(ttlOf: (data: T) => number) {
   const store = new Map<string, { at: number; data: T }>();
   const inflight = new Map<string, Promise<T>>();
   return async (key: string, fresh: boolean, build: () => Promise<T>): Promise<T> => {
     const hit = store.get(key);
-    if (!fresh && hit && Date.now() - hit.at < ttl) return hit.data;
+    const age = hit ? Date.now() - hit.at : Infinity;
+    // "fresh" (Refresh button / screen open) still can't rebuild more than once
+    // per MIN_FRESH — many phones opening at once share one RobotEvents pass.
+    if (hit && (age < MIN_FRESH || (!fresh && age < ttlOf(hit.data)))) return hit.data;
     const running = inflight.get(key);
     if (running) return running;
     const p = build()
@@ -54,25 +63,24 @@ function memoize<T>(ttl: number) {
         store.set(key, { at: Date.now(), data });
         return data;
       })
+      // RobotEvents limited/failed: serve the last good copy instead of a 502.
+      .catch((err) => {
+        if (hit) return hit.data;
+        throw err;
+      })
       .finally(() => inflight.delete(key));
     inflight.set(key, p);
     return p;
   };
 }
 
-const eventsMemo = memoize<SchoolEventsResponse>(EVENTS_TTL);
+const eventsMemo = memoize<SchoolEventsResponse>(() => EVENTS_TTL);
+/** Last good match list per event (fallback when a matches call fails). */
+const lastMatches = new Map<number, Match[]>();
 /** Last full roster per event (fallback when a roster call fails). */
 const lastNames = new Map<number, SchoolEventDetail["teamNames"]>();
-const detailMemo = memoize<SchoolEventDetail>(DETAIL_TTL);
-
-// "Live" window: 12 h before start → end of the last day (+36 h, any timezone).
-function timingOf(e: { start?: string | null; end?: string | null }, now = Date.now()): EventTiming {
-  const start = e.start ? new Date(e.start).getTime() : 0;
-  const end = e.end ? new Date(e.end).getTime() : start;
-  if (now < start - 12 * HOUR) return "upcoming";
-  if (now <= end + 36 * HOUR) return "live";
-  return "past";
-}
+// Detail memo age follows the event: live seconds, upcoming/past much longer.
+const detailMemo = memoize<SchoolEventDetail>((d) => DATA_AGE[d.timing].memo * 1000);
 
 function toInfo(e: EventRef): SchoolEventInfo {
   return {
@@ -169,17 +177,24 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
 
     const def = findProgram(item.program)!;
     const [event, season] = await Promise.all([getEvent(eventId), findCurrentSeason(def.id)]);
+    // Fetch-cache age by the event's state; "fresh" only bites while live.
+    const timing = timingOf(event);
+    const age = DATA_AGE[timing];
+    const live = timing === "live";
     const [matches, rankingLists, eventTeams, skills] = await Promise.all([
-      getEventMatches(event, fresh ? 0 : 30),
+      getEventMatches(event, fresh && live ? 0 : age.matches),
       Promise.all(
         (event.divisions ?? []).map((d) =>
-          getDivisionRankings(event.id, d.id).catch(() => [] as Ranking[]),
+          getDivisionRankings(event.id, d.id, age.rankings).catch(() => [] as Ranking[]),
         ),
       ),
       getEventTeams(event.id).catch(() => []),
-      getEventSkills(event.id).catch(() => [] as Skill[]),
+      getEventSkills(event.id, age.skills).catch(() => [] as Skill[]),
     ]);
     const rankings = rankingLists.flat();
+    // A failed/limited fetch returns [] — never wipe a schedule we already had.
+    if (matches.length) lastMatches.set(eventId, matches);
+    else if (lastMatches.has(eventId)) matches.push(...lastMatches.get(eventId)!);
 
     // Field status per division.
     const byDivision = new Map<number, Match[]>();
@@ -274,7 +289,7 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
       event: toInfo(event),
       program: item.program,
       seasonId: season.id,
-      timing: timingOf(event),
+      timing,
       divisions,
       teams,
       teamNames,

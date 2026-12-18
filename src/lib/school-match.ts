@@ -172,3 +172,33 @@ export function queueFor(allMatches: Match[], next: Match): Queue {
     : null;
   return { ahead, eta, delayMin };
 }
+
+/** Stable team colour slot 1..5 (globals.css --accent-N) from the team number. */
+export function accentOf(teamNumber: string): number {
+  let h = 0;
+  for (const ch of teamNumber) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return (h % 5) + 1;
+}
+
+/**
+ * THE data-age policy (owner: reload by how old the data may get):
+ * live event → seconds, upcoming → an hour, finished → a day.
+ * Values in seconds, used for both the fetch cache and the server memo.
+ */
+export const DATA_AGE = {
+  live: { matches: 30, rankings: 60, skills: 60, memo: 20 },
+  upcoming: { matches: 3600, rankings: 3600, skills: 3600, memo: 600 },
+  past: { matches: 86400, rankings: 86400, skills: 86400, memo: 86400 },
+} as const;
+
+export type Timing = keyof typeof DATA_AGE;
+
+/** live (12 h before start → end of last day + 36 h), upcoming or past. */
+export function timingOf(e: { start?: string | null; end?: string | null }, now = Date.now()): Timing {
+  const H = 3600_000;
+  const start = e.start ? new Date(e.start).getTime() : 0;
+  const end = e.end ? new Date(e.end).getTime() : start;
+  if (now < start - 12 * H) return "upcoming";
+  if (now <= end + 36 * H) return "live";
+  return "past";
+}

@@ -249,7 +249,7 @@ export function MatchList({
             <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">{g.label}</h3>
             <ul className="space-y-1.5">
               {g.rows.map((m) => (
-                <li key={m.id} className={cn("rounded-md border border-l-4 px-3 py-2", g.state)}>
+                <li key={m.id} className={cn("rounded-md border px-3 py-2", g.state)}>
                   {g.key === "next" ? (
                     <NextFacts match={m} queue={queue ?? null} now={now} t={t} />
                   ) : (

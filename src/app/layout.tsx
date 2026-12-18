@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Sans_Thai, JetBrains_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TeamStatsProvider } from "@/components/TeamStats";
+import { SETTINGS_BOOT_SCRIPT } from "@/lib/monitor-settings-boot";
 import "./globals.css";
 
 // CodeLab's Thai font (same as codelab-school-supa).
@@ -43,7 +44,12 @@ export default function RootLayout({
     <html
       lang="th"
       className={`dark ${plexThai.variable} ${jetbrains.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        {/* Theme + font size from the monitor settings, before first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: SETTINGS_BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-full bg-background text-foreground">
         <TooltipProvider delayDuration={150}>
           <TeamStatsProvider>{children}</TeamStatsProvider>

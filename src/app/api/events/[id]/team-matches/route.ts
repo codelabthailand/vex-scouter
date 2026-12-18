@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getEvent, getEventMatches, getEventSkills, getEventTeams, getTeamMatchesAtEvent } from "@/lib/robotevents/events";
-import { matchStarted, playOrder, queueFor, summarizeSkills } from "@/lib/school-match";
+import { DATA_AGE, matchStarted, playOrder, queueFor, summarizeSkills, timingOf } from "@/lib/school-match";
 import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findProgram } from "@/lib/robotevents/programs";
 
@@ -46,10 +46,13 @@ export async function GET(
       );
     }
 
+    // Cache age by the event's state (central DATA_AGE): live = seconds.
+    const event = await getEvent(eventId).catch(() => null);
+    const age = DATA_AGE[event ? timingOf(event) : "live"];
     const [matches, eventTeams, eventSkills] = await Promise.all([
-      getTeamMatchesAtEvent(eventId, teamId),
+      getTeamMatchesAtEvent(eventId, teamId, age.matches),
       getEventTeams(eventId).catch(() => []),
-      getEventSkills(eventId).catch(() => []),
+      getEventSkills(eventId, age.skills).catch(() => []),
     ]);
     const teamInfo: Record<string, { number: string; name: string | null; country?: string | null }> = {};
     // Baseline: alliance team.name is the team number (roster call may fail).
@@ -65,8 +68,7 @@ export async function GET(
     const next = [...matches].sort(playOrder).find((m) => !matchStarted(m));
     let queue = null;
     if (next) {
-      const event = await getEvent(eventId).catch(() => null);
-      const all = event ? await getEventMatches(event, 30).catch(() => []) : [];
+      const all = event ? await getEventMatches(event, age.matches).catch(() => []) : [];
       if (all.length) queue = { matchId: next.id, ...queueFor(all, next) };
     }
     return NextResponse.json({ teamId, matches, teamInfo, skills, queue });

@@ -2,19 +2,16 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Settings } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorAlert } from "@/components/ui/error-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { cn } from "@/lib/utils";
 import type { ProgramCode } from "@/lib/robotevents/programs";
-import {
-  SCHOOL_PROGRAMS,
-  type SchoolEventItem,
-  type SchoolEventsResponse,
-} from "@/lib/school";
+import { SCHOOL_PROGRAMS, type SchoolEventItem, type SchoolEventsResponse } from "@/lib/school";
 import { fmtRange, fmtTime, readLocal, writeLocal } from "@/lib/school-match";
+import { useMonitorSettings } from "@/lib/monitor-settings";
 import { LiveDot, ProgramTabs, RefreshButton } from "./parts";
 import { useSwipe } from "@/hooks/useSwipe";
 import { TeamChip } from "@/components/TeamChip";
@@ -23,25 +20,24 @@ import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
 const CACHE_KEY = "vex-scout:school-events";
 const TAB_KEY = "vex-scout:school-program";
 const MODE_KEY = "vex-scout:school-mode";
-const TEAM_KEY = "vex-scout:school-team";
 
-type Mode = "team" | "school";
+type Mode = "mine" | "school";
 
 /**
- * Step 1 of the coach monitor: pick VEX IQ / V5, then pick an event our teams
- * are entered in. Live events first, then upcoming (soonest first), then past.
- * Opening the page always re-fetches fresh; the last list shows meanwhile.
+ * Coach monitor home: VEX IQ / V5 + My teams / Whole school on one row,
+ * then the events our teams are in (live first, then soonest, past folded).
+ * "My teams" = the teams picked in Settings. Opening always re-fetches fresh;
+ * the last list shows meanwhile.
  */
 export function SchoolEventsView() {
   const { t } = useMonitorText();
+  const { settings } = useMonitorSettings();
   const [data, setData] = useState<SchoolEventsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [program, setProgram] = useState<ProgramCode>("VIQRC");
   const [showPast, setShowPast] = useState(false);
-  // Mode 1 "My team": one team only. Mode 2 "School": every team (bulk).
   const [mode, setMode] = useState<Mode>("school");
-  const [myTeam, setMyTeam] = useState<string | null>(null);
 
   const load = useCallback(async (fresh: boolean) => {
     setLoading(true);
@@ -65,14 +61,18 @@ export function SchoolEventsView() {
     const tab = readLocal<ProgramCode>(TAB_KEY);
     if (tab && SCHOOL_PROGRAMS.some((p) => p.program === tab)) setProgram(tab);
     const m = readLocal<Mode>(MODE_KEY);
-    if (m === "team" || m === "school") setMode(m);
-    setMyTeam(readLocal<string>(TEAM_KEY));
-    void load(true);
+    if (m === "mine" || m === "school") setMode(m);
+    // Server decides by data age (live: seconds; finished: a day).
+    void load(false);
   }, [load]);
 
   const pick = (p: ProgramCode) => {
     setProgram(p);
     writeLocal(TAB_KEY, p);
+  };
+  const switchMode = (m: Mode) => {
+    setMode(m);
+    writeLocal(MODE_KEY, m);
   };
 
   // App-style: swipe left/right to switch VEX IQ ↔ VEX V5.
@@ -83,59 +83,50 @@ export function SchoolEventsView() {
     onRight: () => idx > 0 && pick(order[idx - 1]),
   });
 
-  const switchMode = (m: Mode) => {
-    setMode(m);
-    writeLocal(MODE_KEY, m);
-  };
-  const pickTeam = (n: string) => {
-    setMyTeam(n);
-    writeLocal(TEAM_KEY, n);
-  };
-
-  // Our teams in this program (from the events they're entered in).
-  const programTeams = useMemo(() => {
-    const m = new Map<string, string | null>();
-    for (const e of data?.events ?? []) {
-      if (e.program !== program) continue;
-      for (const t of e.teams) m.set(t.number, t.teamName);
-    }
-    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
-  }, [data, program]);
-  const teamFilter =
-    mode === "team" && myTeam && programTeams.some(([n]) => n === myTeam) ? myTeam : null;
+  const mine = useMemo(() => new Set(settings.myTeams), [settings.myTeams]);
+  const filterMine = mode === "mine";
 
   const { current, past, counts } = useMemo(() => {
-    const all = (data?.events ?? []).filter(
-      (e) => !teamFilter || e.teams.some((t) => t.number === teamFilter),
-    );
+    const all = (data?.events ?? [])
+      .map((e) => (filterMine ? { ...e, teams: e.teams.filter((x) => mine.has(x.number)) } : e))
+      .filter((e) => e.teams.length);
     const counts = Object.fromEntries(
-      SCHOOL_PROGRAMS.map((p) => [
-        p.program,
-        all.filter((e) => e.program === p.program && e.timing !== "past").length,
-      ]),
+      SCHOOL_PROGRAMS.map((p) => [p.program, all.filter((e) => e.program === p.program && e.timing !== "past").length]),
     ) as Record<ProgramCode, number>;
-    const mine = all.filter((e) => e.program === program);
+    const list = all.filter((e) => e.program === program);
     return {
-      current: mine.filter((e) => e.timing !== "past"),
-      past: mine.filter((e) => e.timing === "past"),
+      current: list.filter((e) => e.timing !== "past"),
+      past: list.filter((e) => e.timing === "past"),
       counts,
     };
-  }, [data, program, teamFilter]);
+  }, [data, program, filterMine, mine]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <AppHeader
         title={t.title}
         subtitle={data ? `${t.updated} ${fmtTime(new Date(data.generatedAt).toISOString(), t.locale)}` : undefined}
-        action={<RefreshButton loading={loading} onClick={() => void load(true)} label={t.refresh} />}
+        action={
+          <div className="flex items-center">
+            <RefreshButton loading={loading} onClick={() => void load(true)} label={t.refresh} />
+            <Link
+              href="/school/settings"
+              aria-label={t.settings}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-primary hover:bg-muted"
+            >
+              <Settings className="h-5 w-5" />
+            </Link>
+          </div>
+        }
       />
-      <ProgramTabs value={program} onChange={pick} counts={counts} />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-lg border border-border bg-card p-1">
+      {/* Filters on one row: program (logos) · my teams / whole school. */}
+      <div className="flex items-center justify-between gap-2">
+        <ProgramTabs value={program} onChange={pick} counts={counts} />
+        <div className="inline-flex shrink-0 rounded-lg border border-border bg-card p-1">
           {(
             [
-              ["team", t.myTeam],
+              ["mine", t.myTeam],
               ["school", t.wholeSchool],
             ] as [Mode, string][]
           ).map(([m, label]) => (
@@ -145,7 +136,7 @@ export function SchoolEventsView() {
               onClick={() => switchMode(m)}
               aria-pressed={mode === m}
               className={cn(
-                "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                "rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors",
                 mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -153,42 +144,28 @@ export function SchoolEventsView() {
             </button>
           ))}
         </div>
-        {mode === "team" && (
-          <div className="flex flex-wrap gap-1.5">
-            {programTeams.map(([n, name]) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => pickTeam(n)}
-                aria-pressed={teamFilter === n}
-                className={cn(
-                  "rounded-md border px-2 py-1 text-sm transition-colors",
-                  teamFilter === n
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border bg-card hover:bg-muted/40",
-                )}
-              >
-                <span className="fact">{n}</span>
-                {name && <span className="ml-1 text-xs text-muted-foreground">{name}</span>}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
-      {mode === "team" && !teamFilter && data && (
-        <EmptyState title={t.pickTeam} />
+      {filterMine && !settings.myTeams.length && (
+        <EmptyState
+          title={t.noMyTeams}
+          action={
+            <Link href="/school/settings" className="text-sm font-semibold text-primary hover:underline">
+              {t.openSettings} →
+            </Link>
+          }
+        />
       )}
 
       {error && !data && <ErrorAlert message={error} size="md" />}
       {!data && !error && <LoadingState size="md" label={t.loadingEvents} />}
 
-      {data && (mode === "school" || teamFilter) && (
+      {data && (!filterMine || settings.myTeams.length > 0) && (
         <>
           {current.length ? (
             <ul className="space-y-2">
               {current.map((e) => (
-                <EventRow key={e.event.id} item={e} team={teamFilter} t={t} />
+                <EventRow key={e.event.id} item={e} mine={filterMine} t={t} />
               ))}
             </ul>
           ) : (
@@ -207,7 +184,7 @@ export function SchoolEventsView() {
               {showPast && (
                 <ul className="space-y-2">
                   {past.map((e) => (
-                    <EventRow key={e.event.id} item={e} team={teamFilter} t={t} />
+                    <EventRow key={e.event.id} item={e} mine={filterMine} t={t} />
                   ))}
                 </ul>
               )}
@@ -219,38 +196,37 @@ export function SchoolEventsView() {
   );
 }
 
-function EventRow({ item, team, t }: { item: SchoolEventItem; team: string | null; t: MonitorText }) {
-  const { event, timing } = item;
-  const teams = team ? item.teams.filter((t) => t.number === team) : item.teams;
+/** One event: status + dates + place on one line, name, our team chips. */
+function EventRow({ item, mine, t }: { item: SchoolEventItem; mine: boolean; t: MonitorText }) {
+  const { event, timing, teams } = item;
   return (
     <li>
       <Link
-        href={team ? `/school/${event.id}?team=${team}` : `/school/${event.id}`}
+        href={mine ? `/school/${event.id}?mine=1` : `/school/${event.id}`}
         className={cn(
-          "flex items-center gap-3 rounded-lg border bg-card px-4 py-3 transition-colors hover:bg-muted/40",
-          timing === "live" ? "state-active border-2 hover:bg-primary/25" : "border-border",
+          "flex items-center gap-2 rounded-lg border px-3 py-2.5 transition-colors",
+          timing === "live" && "state-active border-2",
+          timing === "upcoming" && "border-border bg-card hover:bg-muted/40",
           timing === "past" && "state-past",
         )}
       >
-        <div className="w-24 shrink-0">
-          {timing === "live" ? (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2 py-1 text-sm font-semibold text-primary-foreground">
-              <LiveDot /> {t.live}
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {timing === "live" && (
+              <span className="inline-flex items-center gap-1 rounded bg-primary px-1.5 py-0.5 font-semibold text-primary-foreground">
+                <LiveDot /> {t.live}
+              </span>
+            )}
+            <span className={cn(timing !== "live" && "font-semibold text-foreground")}>
+              {fmtRange(event.start, event.end, t.locale)}
             </span>
-          ) : (
-            <span className="text-sm font-medium">{fmtRange(event.start, event.end, t.locale)}</span>
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="line-clamp-2 text-base font-medium">{event.name}</div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            {timing === "live" && <span>{fmtRange(event.start, event.end, t.locale)} ·</span>}
-            {[event.city, event.country].filter(Boolean).join(", ")}
-            <span className="ml-1 flex flex-wrap gap-1">
-              {teams.map((tm) => (
-                <TeamChip key={tm.id} team={{ number: tm.number, name: tm.teamName, country: tm.country }} />
-              ))}
-            </span>
+            <span className="truncate">{[event.city, event.country].filter(Boolean).join(", ")}</span>
+          </div>
+          <div className="line-clamp-2 text-sm font-medium leading-snug">{event.name}</div>
+          <div className="flex flex-wrap gap-1">
+            {teams.map((x) => (
+              <TeamChip key={x.id} team={{ number: x.number, name: x.teamName, country: x.country }} />
+            ))}
           </div>
         </div>
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />

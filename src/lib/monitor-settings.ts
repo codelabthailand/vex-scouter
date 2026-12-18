@@ -1,0 +1,78 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+/*
+ * Coach-monitor settings — per device (localStorage), one object, applied to
+ * <html> by applySettings() and by the no-flash script in the root layout.
+ *   theme  dark | light            → html.dark
+ *   font   normal | small          → html[data-font="small"] (one step down)
+ *   myTeams team numbers I coach   → "My teams" mode
+ * Language lives in lib/i18n/monitor.ts (same storage pattern).
+ */
+
+export type MonitorSettings = {
+  theme: "dark" | "light";
+  font: "normal" | "small";
+  myTeams: string[];
+};
+
+import { SETTINGS_KEY } from "./monitor-settings-boot";
+export { SETTINGS_KEY };
+const EVENT = "vex-scout:settings-changed";
+export const DEFAULT_SETTINGS: MonitorSettings = { theme: "dark", font: "normal", myTeams: [] };
+
+export function readSettings(): MonitorSettings {
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    const p = raw ? (JSON.parse(raw) as Partial<MonitorSettings>) : {};
+    return {
+      theme: p.theme === "light" ? "light" : "dark",
+      font: p.font === "small" ? "small" : "normal",
+      myTeams: Array.isArray(p.myTeams) ? p.myTeams.filter((x) => typeof x === "string") : [],
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export function applySettings(s: MonitorSettings) {
+  const html = document.documentElement;
+  html.classList.toggle("dark", s.theme === "dark");
+  if (s.font === "small") html.dataset.font = "small";
+  else delete html.dataset.font;
+}
+
+export function useMonitorSettings(): {
+  settings: MonitorSettings;
+  ready: boolean;
+  update: (patch: Partial<MonitorSettings>) => void;
+} {
+  const [settings, setSettings] = useState<MonitorSettings>(DEFAULT_SETTINGS);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const read = () => {
+      setSettings(readSettings());
+      setReady(true);
+    };
+    read();
+    window.addEventListener(EVENT, read);
+    window.addEventListener("storage", read);
+    return () => {
+      window.removeEventListener(EVENT, read);
+      window.removeEventListener("storage", read);
+    };
+  }, []);
+  const update = useCallback((patch: Partial<MonitorSettings>) => {
+    const next = { ...readSettings(), ...patch };
+    try {
+      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+    } catch {
+      // private mode — still apply for this visit
+    }
+    applySettings(next);
+    setSettings(next);
+    window.dispatchEvent(new CustomEvent(EVENT));
+  }, []);
+  return { settings, ready, update };
+}
