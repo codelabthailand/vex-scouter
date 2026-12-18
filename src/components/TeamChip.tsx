@@ -83,7 +83,10 @@ export function TeamChip({
         className,
       )}
     >
-      {variant !== "compact" && <Flag country={team.country} />}
+      {/* White ring only on an alliance-coloured chip — a red flag on a red chip vanishes. */}
+      {variant !== "compact" && (
+        <Flag country={team.country} className={alliance !== "none" ? "ring-1 ring-white" : undefined} />
+      )}
       <span className="shrink-0 font-mono text-sm font-semibold">{team.number}</span>
       {variant !== "compact" && team.name && (
         <span className={cn("min-w-0 truncate text-xs", ALLIANCE_CHIP_SUB[alliance])}>
