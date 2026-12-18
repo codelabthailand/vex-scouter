@@ -2,7 +2,7 @@ import {
   Cake,
   Settings,
   Search,
-  School,
+  Activity,
   Star,
   User,
   type LucideIcon,
@@ -32,7 +32,8 @@ export const PRIMARY_NAV: NavItem[] = [
     icon: Search,
     activeFor: ["/events", "/scout", "/iq", "/v5"],
   },
-  { href: "/school", label: "My School", icon: School },
+  // Live monitor of your favorite teams' events.
+  { href: "/school", label: "Monitor", icon: Activity },
   { href: "/watching", label: "Favorites", icon: Star },
   { href: "/profile", label: "My Team", icon: User },
 ];

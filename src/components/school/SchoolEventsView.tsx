@@ -1,78 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorAlert } from "@/components/ui/error-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { cn } from "@/lib/utils";
 import type { ProgramCode } from "@/lib/robotevents/programs";
-import { SCHOOL_PROGRAMS, type SchoolEventItem, type SchoolEventsResponse } from "@/lib/school";
-import { fmtRange, fmtTime, readLocal, writeLocal } from "@/lib/school-match";
-import { useMonitorSettings } from "@/lib/monitor-settings";
+import { SCHOOL_PROGRAMS, type SchoolEventItem } from "@/lib/school";
+import { fmtRange, readLocal, writeLocal } from "@/lib/school-match";
+import { useFavoriteEvents } from "@/lib/favorites";
 import { LiveDot, ProgramTabs } from "./parts";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { useSwipe } from "@/hooks/useSwipe";
 import { TeamChip } from "@/components/TeamChip";
 import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
 
-const CACHE_KEY = "vex-scout:school-events";
 const TAB_KEY = "vex-scout:school-program";
-const MODE_KEY = "vex-scout:school-mode";
 
-type Mode = "mine" | "school";
 
 /**
- * Coach monitor home: VEX IQ / V5 + My teams / Whole school on one row,
- * then the events our teams are in (live first, then soonest, past folded).
- * "My teams" = the teams picked in Settings. Opening always re-fetches fresh;
- * the last list shows meanwhile.
+ * Monitor home: events of your FAVORITE teams (live first, then next, past
+ * folded), VEX IQ / V5 tabs. Favorites are the one list for the whole app;
+ * an event opens the live monitor following those teams (?track=).
  */
 export function SchoolEventsView() {
   const { t } = useMonitorText();
-  const { settings } = useMonitorSettings();
-  const [data, setData] = useState<SchoolEventsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [, setLoading] = useState(false);
+  const { items, mounted, events, loading, reload } = useFavoriteEvents();
   const [program, setProgram] = useState<ProgramCode>("VIQRC");
-  const [mode, setMode] = useState<Mode>("school");
-
-  const load = useCallback(async (fresh: boolean) => {
-    setLoading(true);
-    try {
-      const r = await fetch(`/api/school/events${fresh ? "?fresh=1" : ""}`, { cache: "no-store" });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error ?? "Failed to load events");
-      setData(j);
-      writeLocal(CACHE_KEY, j);
-      setError(null);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
-    const cached = readLocal<SchoolEventsResponse>(CACHE_KEY);
-    if (cached) setData(cached);
-    const tab = readLocal<ProgramCode>(TAB_KEY);
-    if (tab && SCHOOL_PROGRAMS.some((p) => p.program === tab)) setProgram(tab);
-    const m = readLocal<Mode>(MODE_KEY);
-    if (m === "mine" || m === "school") setMode(m);
-    // Server decides by data age (live: seconds; finished: a day).
-    void load(false);
-  }, [load]);
+    const id = requestAnimationFrame(() => {
+      const tab = readLocal<ProgramCode>(TAB_KEY);
+      if (tab && SCHOOL_PROGRAMS.some((p) => p.program === tab)) setProgram(tab);
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const pick = (p: ProgramCode) => {
     setProgram(p);
     writeLocal(TAB_KEY, p);
-  };
-  const switchMode = (m: Mode) => {
-    setMode(m);
-    writeLocal(MODE_KEY, m);
   };
 
   // App-style: swipe left/right to switch VEX IQ ↔ VEX V5.
@@ -83,82 +51,49 @@ export function SchoolEventsView() {
     onRight: () => idx > 0 && pick(order[idx - 1]),
   });
 
-  const mine = useMemo(() => new Set(settings.myTeams), [settings.myTeams]);
-  const filterMine = mode === "mine";
-
-  const { current, past, counts } = useMemo(() => {
-    const all = (data?.events ?? [])
-      .map((e) => (filterMine ? { ...e, teams: e.teams.filter((x) => mine.has(x.number)) } : e))
-      .filter((e) => e.teams.length);
-    const counts = Object.fromEntries(
-      SCHOOL_PROGRAMS.map((p) => [p.program, all.filter((e) => e.program === p.program && e.timing !== "past").length]),
-    ) as Record<ProgramCode, number>;
-    const list = all.filter((e) => e.program === program);
-    return {
-      current: list.filter((e) => e.timing !== "past"),
-      past: list.filter((e) => e.timing === "past"),
-      counts,
-    };
-  }, [data, program, filterMine, mine]);
+  const counts = Object.fromEntries(
+    SCHOOL_PROGRAMS.map((p) => [p.program, events.filter((e) => e.program === p.program && e.timing !== "past").length]),
+  ) as Record<ProgramCode, number>;
+  const list = events.filter((e) => e.program === program);
 
   return (
-    <PullToRefresh onRefresh={() => load(true)}>
-    <div className="space-y-3" data-program={program}>
-      <AppHeader
-        title={t.title}
-        subtitle={data ? `${t.updated} ${fmtTime(new Date(data.generatedAt).toISOString(), t.locale)}` : undefined}
-      />
-
-      {/* Filters on one row: program (logos) · my teams / whole school. */}
-      <div className="flex items-center justify-between gap-2">
+    <PullToRefresh onRefresh={reload}>
+      <div className="space-y-3" data-program={program}>
+        <AppHeader title={t.monitorTitle} />
         <ProgramTabs value={program} onChange={pick} counts={counts} />
-        <div className="inline-flex shrink-0 rounded-lg border border-border bg-card p-1">
-          {(
-            [
-              ["mine", t.myTeam],
-              ["school", t.wholeSchool],
-            ] as [Mode, string][]
-          ).map(([m, label]) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => switchMode(m)}
-              aria-pressed={mode === m}
-              className={cn(
-                "rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors",
-                mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+
+        {mounted && !items.length && (
+          <EmptyState
+            title={t.noFavorites}
+            action={
+              <Link href="/welcome" className="text-sm font-semibold text-primary hover:underline">
+                {t.pickTeams} →
+              </Link>
+            }
+          />
+        )}
+
+        {items.length > 0 && !events.length && loading && <LoadingState size="md" label={t.loadingEvents} />}
+
+        {items.length > 0 &&
+          (list.length ? (
+            <EventGroups
+              events={list}
+              t={t}
+              collapsePast
+              row={(e) => (
+                <EventRow
+                  key={e.event.id}
+                  item={e}
+                  href={`/school/${e.event.id}?track=${e.teams.map((x) => encodeURIComponent(x.number)).join(",")}`}
+                  t={t}
+                />
               )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {filterMine && !settings.myTeams.length && (
-        <EmptyState
-          title={t.noMyTeams}
-          action={
-            <Link href="/settings" className="text-sm font-semibold text-primary hover:underline">
-              {t.openSettings} →
-            </Link>
-          }
-        />
-      )}
-
-      {error && !data && <ErrorAlert message={error} size="md" />}
-      {!data && !error && <LoadingState size="md" label={t.loadingEvents} />}
-
-      {data && (!filterMine || settings.myTeams.length > 0) && (
-        <>
-          {current.length || past.length ? (
-            <EventGroups events={[...current, ...past]} t={t} collapsePast row={(e) => <EventRow key={e.event.id} item={e} mine={filterMine} t={t} />} />
+            />
           ) : (
-            <EmptyState title={t.noEvents} />
-          )}
-        </>
-      )}
-    </div>
+            !loading && <EmptyState title={t.noEvents} />
+          ))}
+      </div>
     </PullToRefresh>
   );
 }

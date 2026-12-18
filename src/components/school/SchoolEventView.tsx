@@ -24,7 +24,6 @@ import { AppHeader } from "@/components/AppHeader";
 import { ChevronRight } from "lucide-react";
 import { teamScreenHref } from "@/components/TeamStats";
 import { cn } from "@/lib/utils";
-import { useMonitorSettings } from "@/lib/monitor-settings";
 import { EventStats, MatchList, MatchScope, NextFacts, PlayedAt, Result, Teams } from "./match-parts";
 
 const REFRESH_MS = 30_000;
@@ -41,19 +40,19 @@ const REFRESH_MS = 30_000;
 export function SchoolEventView({
   eventId,
   team,
-  mine = false,
+  track = [],
 }: {
   eventId: number;
   team: string | null;
-  /** Only the teams picked in Settings → Teams I coach. */
-  mine?: boolean;
+  /** Team numbers to follow (favorites / a searched team). Empty = school. */
+  track?: string[];
 }) {
-  const { settings } = useMonitorSettings();
+  const trackQs = track.length ? `track=${track.map(encodeURIComponent).join(",")}` : "";
   // Quick filter: one of our teams at this event, or all (null).
   const [quick, setQuick] = useState<string | null>(null);
   const [tab, setTab] = useState<EventTab>("teams");
   const { t } = useMonitorText();
-  const cacheKey = `vex-scout:school-event:${eventId}`;
+  const cacheKey = `vex-scout:school-event:${eventId}:${track.join(",")}`;
   const [data, setData] = useState<SchoolEventDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setLoading] = useState(false);
@@ -63,7 +62,8 @@ export function SchoolEventView({
     async (fresh: boolean) => {
       setLoading(true);
       try {
-        const r = await fetch(`/api/school/events/${eventId}${fresh ? "?fresh=1" : ""}`, {
+        const qs = [fresh ? "fresh=1" : "", trackQs].filter(Boolean).join("&");
+        const r = await fetch(`/api/school/events/${eventId}${qs ? `?${qs}` : ""}`, {
           cache: "no-store",
         });
         const j = await r.json();
@@ -77,7 +77,7 @@ export function SchoolEventView({
         setLoading(false);
       }
     },
-    [eventId, cacheKey],
+    [eventId, cacheKey, trackQs],
   );
 
   useEffect(() => {
@@ -100,11 +100,7 @@ export function SchoolEventView({
   // Soonest next match first; teams that are done go last.
   const teams = useMemo(() => {
     const all = data?.teams ?? [];
-    const picked = team
-      ? all.filter((x) => x.team.number === team)
-      : mine
-        ? all.filter((x) => settings.myTeams.includes(x.team.number))
-        : [];
+    const picked = team ? all.filter((x) => x.team.number === team) : [];
     const nextOf = (x: TeamAtEvent) => x.matches.find((m) => !matchStarted(m));
     const base = picked.length ? picked : all;
     const quickList = quick ? base.filter((x) => x.team.number === quick) : [];
@@ -116,7 +112,7 @@ export function SchoolEventView({
       const tb = new Date(nb?.scheduled ?? 0).getTime();
       return ta - tb || a.team.number.localeCompare(b.team.number, undefined, { numeric: true });
     });
-  }, [data, team, mine, settings.myTeams, quick]);
+  }, [data, team, quick]);
   const single = team && teams.length === 1 ? teams[0] : null;
   const ourIds = useMemo(() => new Set((data?.teams ?? []).map((x) => x.team.id)), [data]);
 
