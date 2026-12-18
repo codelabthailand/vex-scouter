@@ -90,7 +90,6 @@ function toInfo(e: EventRef): SchoolEventInfo {
     end: e.end ?? null,
     city: e.location?.city ?? null,
     country: e.location?.country ?? null,
-    sku: e.sku ?? null,
   };
 }
 

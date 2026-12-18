@@ -44,8 +44,6 @@ export type SchoolEventInfo = {
   end: string | null;
   city: string | null;
   country: string | null;
-  /** RobotEvents SKU (RE-V5RC-25-1234) → link to the event page. */
-  sku?: string | null;
 };
 
 /** Step 1 — events our teams are entered in. */

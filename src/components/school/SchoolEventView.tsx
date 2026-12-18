@@ -23,8 +23,7 @@ import { AllTeamsView, AwardsView, BracketView, FinalsView, MatchesView, RankTab
 import { AppHeader } from "@/components/AppHeader";
 import { RefreshCw } from "lucide-react";
 import { Flag } from "@/components/Flag";
-import { ChevronDown, ChevronRight, Clock, ExternalLink, LayoutGrid } from "lucide-react";
-import { eventPageUrl } from "@/lib/robotevents/programs";
+import { ChevronDown, ChevronRight, Clock, LayoutGrid } from "lucide-react";
 import { teamScreenHref } from "@/components/TeamStats";
 import { cn } from "@/lib/utils";
 import { EventStats, MatchList, MatchScope, NextFacts, PlayedRow, Teams } from "./match-parts";
@@ -131,27 +130,7 @@ export function SchoolEventView({
     <div className="space-y-3" data-program={data?.program}>
       <AppHeader
         back="/monitor"
-        title={
-          data ? (
-            <>
-              {data.event.name}
-              {/* Agenda etc. live only on the RobotEvents page (not in the API) → open it in a new tab. */}
-              {eventPageUrl(data.program, data.event.sku) && (
-                <a
-                  href={eventPageUrl(data.program, data.event.sku)!}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={t.openRobotEvents}
-                  className="ml-1.5 inline-flex align-[-2px] text-muted-foreground hover:text-primary"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                </a>
-              )}
-            </>
-          ) : (
-            t.loadingEvent
-          )
-        }
+        title={data?.event.name ?? t.loadingEvent}
         subtitle={
           data && (
             <span className="inline-flex items-center gap-1.5">
