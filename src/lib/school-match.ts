@@ -181,8 +181,14 @@ export function queueFor(allMatches: Match[], next: Match): Queue {
   });
   const ahead = idx < 0 ? 0 : div.slice(cur + 1, idx).filter((m) => !matchStarted(m)).length;
   const delayMin = divisionDelay(div);
+  // Today's running delay only carries to matches later the same day — a
+  // match tomorrow starts on its own schedule.
+  const sameDay =
+    !!next.scheduled && new Date(next.scheduled).toDateString() === new Date().toDateString();
   const eta = next.scheduled
-    ? new Date(new Date(next.scheduled).getTime() + Math.max(0, delayMin ?? 0) * 60_000).toISOString()
+    ? new Date(
+        new Date(next.scheduled).getTime() + (sameDay ? Math.max(0, delayMin ?? 0) : 0) * 60_000,
+      ).toISOString()
     : null;
   return { ahead, eta, delayMin };
 }

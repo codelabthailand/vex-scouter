@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { otherAlliance, toAlliance } from "@/lib/alliance";
 import type { MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
-import { SKILLS_QUOTA, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, sideOf } from "@/lib/school-match";
+import { SKILLS_QUOTA, fmtDay, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, sideOf } from "@/lib/school-match";
 
 /*
  * Match building blocks shared by the coach monitor and the team-stats
@@ -176,7 +176,10 @@ export function NextFacts({
   const eta = queue?.eta ?? null;
   const late =
     eta && match.scheduled ? Math.round((new Date(eta).getTime() - new Date(match.scheduled).getTime()) / 60_000) : 0;
-  const until = fmtUntil(eta ?? match.scheduled, now, t);
+  const at = eta ?? match.scheduled;
+  // Another day → show the date, not a long "in 16:45 h" countdown.
+  const otherDay = !!at && new Date(at).toDateString() !== new Date(now).toDateString();
+  const until = otherDay ? fmtDay(at, t.locale) : fmtUntil(at, now, t);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <span className="fact">{matchLabel(match)}</span>
@@ -203,7 +206,7 @@ export function NextFacts({
             <Hourglass className="h-3.5 w-3.5 text-primary" /> {t.matchesAhead(queue.ahead)}
           </span>
         ))}
-      {until && <span className="font-semibold text-primary">{until}</span>}
+      {until && <span className={otherDay ? "font-semibold text-muted-foreground" : "font-semibold text-primary"}>{until}</span>}
     </div>
   );
 }

@@ -1,38 +1,47 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronRight, Star } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TeamChip } from "@/components/TeamChip";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import { useWatchlist, type WatchedTeam } from "@/lib/watchlist";
-import { useMonitorText } from "@/lib/i18n/monitor";
+import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
 import type { ProgramCode } from "@/lib/robotevents/programs";
 import { mapWithConcurrency } from "@/lib/robotevents/pool";
-import { favKey, prefetchFavStats, readFavStats, type FavStats } from "@/lib/fav-stats";
-import { LiveDot, ProgramLogo } from "./parts";
+import type { SchoolEventDetail, SchoolEventItem } from "@/lib/school";
+import { fmtRange, matchStarted } from "@/lib/school-match";
+import { favKey, prefetchFavStats, readFavStats, type FavEntry } from "@/lib/fav-stats";
+import { useNow } from "@/hooks/useNow";
 import { cn } from "@/lib/utils";
-import { fmtRange } from "@/lib/school-match";
+import { EventStats, NextFacts } from "./match-parts";
+import { LiveDot, ProgramLogo } from "./parts";
+
+const LIVE_REFRESH_MS = 60_000;
 
 /**
- * Favorites (phone-app screen, shared parts): starred teams grouped by
- * program (IQ blue / V5 red), each row = flag · number · name + season
- * best skills / best event rank / awards. Tap → that team in "Teams" (its events).
- * Star a team from its team screen.
+ * Favorites = "how are my starred teams doing TODAY". Per team:
+ *   at a live event → rank · W/L/T, matches played, event skills, and the
+ *     next match (time · field · queue · countdown) — tap → event screen;
+ *   otherwise → just the next event and its dates.
+ * Past events: a link to the team's event list. Event lists are prefetched
+ * in the background (lib/fav-stats); live data refreshes every minute.
  */
 export function FavoritesView() {
   const { t } = useMonitorText();
   const { items: stored } = useWatchlist();
-  // The watchlist lives in localStorage — render it only after mount so the
-  // server HTML (empty) matches the first client render (no hydration error).
+  // Watchlist is in localStorage → render after mount (no hydration mismatch).
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     const id = requestAnimationFrame(() => setMounted(true));
     return () => cancelAnimationFrame(id);
   }, []);
   const items = useMemo(() => (mounted ? stored : []), [mounted, stored]);
-  const [stats, setStats] = useState<Record<string, FavStats>>({});
+
+  const [events, setEvents] = useState<Record<string, FavEntry>>({});
+  const [live, setLive] = useState<Record<string, SchoolEventDetail>>({});
 
   const groups = useMemo(() => {
     const m = new Map<string, WatchedTeam[]>();
@@ -40,98 +49,161 @@ export function FavoritesView() {
     return [...m.entries()].sort(([a], [b]) => (a === "VIQRC" ? -1 : b === "VIQRC" ? 1 : 0));
   }, [items]);
 
-  // Stored stats paint instantly; stale ones refresh in the background.
+  const currentOf = (k: string): SchoolEventItem | undefined => {
+    const evs = events[k]?.events ?? [];
+    return evs.find((e) => e.timing === "live") ?? evs.find((e) => e.timing === "upcoming");
+  };
+
+  // Live event detail: favorites at the same event share ONE request
+  // (?track=A,B), so a screen of starred teams is a couple of calls.
+  const loadLive = useCallback(async (list: WatchedTeam[], entries: Record<string, FavEntry>) => {
+    const byEvent = new Map<number, string[]>();
+    for (const it of list) {
+      const ev = (entries[favKey(it.program, it.teamNumber)]?.events ?? []).find((e) => e.timing === "live");
+      if (ev) byEvent.set(ev.event.id, [...(byEvent.get(ev.event.id) ?? []), it.teamNumber]);
+    }
+    await mapWithConcurrency([...byEvent.entries()], 2, async ([eventId, numbers]) => {
+      try {
+        const r = await fetch(`/api/school/events/${eventId}?track=${numbers.map(encodeURIComponent).join(",")}`);
+        if (!r.ok) return;
+        const d = (await r.json()) as SchoolEventDetail;
+        setLive((cur) => {
+          const next = { ...cur };
+          for (const it of list) if (numbers.includes(it.teamNumber)) next[favKey(it.program, it.teamNumber)] = d;
+          return next;
+        });
+      } catch {
+        // optional
+      }
+    });
+  }, []);
+
+  // Stored lists paint instantly; stale ones refresh in the background.
   useEffect(() => {
     if (!mounted) return;
-    const stored = readFavStats();
-    const id = requestAnimationFrame(() =>
-      setStats(stored),
-    );
     let off = false;
-    void mapWithConcurrency(items, 2, async (it) => {
-      const d = await prefetchFavStats(it.program, it.teamNumber);
-      if (d && !off) setStats((cur) => ({ ...cur, [favKey(it.program, it.teamNumber)]: d }));
-    });
+    const storedEvents = readFavStats();
+    const id = requestAnimationFrame(() => setEvents(storedEvents));
+    void (async () => {
+      const fresh: Record<string, FavEntry> = { ...storedEvents };
+      await mapWithConcurrency(items, 2, async (it) => {
+        const e = await prefetchFavStats(it.program, it.teamNumber);
+        if (e) fresh[favKey(it.program, it.teamNumber)] = e;
+      });
+      if (off) return;
+      setEvents(fresh);
+      await loadLive(items, fresh);
+    })();
     return () => {
       off = true;
       cancelAnimationFrame(id);
     };
-  }, [items, mounted]);
+  }, [items, mounted, loadLive]);
+
+  // Keep live teams fresh while the screen is open.
+  useEffect(() => {
+    if (!Object.keys(live).length) return;
+    const id = setInterval(() => void loadLive(items, events), LIVE_REFRESH_MS);
+    return () => clearInterval(id);
+  }, [live, items, events, loadLive]);
 
   return (
-    <div className="space-y-4">
-      <AppHeader title={t.favorites} />
-      {mounted && !items.length && <EmptyState icon={<Star className="h-8 w-8" />} title={t.favoritesEmpty} />}
-      {groups.map(([program, list]) => (
-        <section key={program} data-program={program} className="space-y-1.5">
-          <ProgramLogo program={program as ProgramCode} className="h-6" />
-          <ul className="space-y-1.5">
-            {list.map((it) => {
-              const entry = stats[favKey(program, it.teamNumber)];
-              const r = entry?.data;
-              const evs = entry?.events ?? [];
-              const current = evs.find((e) => e.timing === "live") ?? evs.find((e) => e.timing === "upcoming");
-              const pastCount = evs.filter((e) => e.timing === "past").length;
-              return (
-                <li key={it.teamNumber} className="space-y-2 rounded-lg border border-border bg-card px-3 py-2">
-                  <Link href={`/find?q=${encodeURIComponent(it.teamNumber)}`} className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <TeamChip
-                        team={{
-                          number: it.teamNumber,
-                          name: r?.team.team_name ?? it.teamName,
-                          country: r?.team.location?.country,
-                        }}
-                        variant="plain"
-                      />
-                      <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-                        <span>
-                          {t.skills} <b className="fact text-foreground">{r?.bestSkillsScore ?? "—"}</b>
-                        </span>
-                        <span>
-                          {t.bestRank} <b className="fact text-foreground">{r?.bestEventRank ? `#${r.bestEventRank}` : "—"}</b>
-                        </span>
-                        <span>
-                          {t.awards} <b className="fact text-foreground">{r?.totalAwards ?? "—"}</b>
-                        </span>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-                  </Link>
-                  {/* The event that matters now: live, else the next one. */}
-                  {current && (
-                    <Link
-                      href={`/school/${current.event.id}?track=${encodeURIComponent(it.teamNumber)}`}
-                      className={cn(
-                        "flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm",
-                        current.timing === "live" ? "state-active" : "state-future",
-                      )}
-                    >
-                      {current.timing === "live" ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">
-                          <LiveDot /> {t.live}
-                        </span>
-                      ) : (
-                        <span className="shrink-0 font-semibold">{fmtRange(current.event.start, current.event.end, t.locale)}</span>
-                      )}
-                      <span className="min-w-0 flex-1 truncate">{current.event.name}</span>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    </Link>
-                  )}
-                  {pastCount > 0 && (
-                    <Link
-                      href={`/find?q=${encodeURIComponent(it.teamNumber)}`}
-                      className="inline-block text-xs text-muted-foreground hover:text-foreground"
-                    >
-                      {t.pastEvents(pastCount)} →
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-    </div>
+    <PullToRefresh onRefresh={() => loadLive(items, events)}>
+      <div className="space-y-4">
+        <AppHeader title={t.favorites} />
+        {mounted && !items.length && <EmptyState icon={<Star className="h-8 w-8" />} title={t.favoritesEmpty} />}
+        {groups.map(([program, list]) => (
+          <section key={program} data-program={program} className="space-y-1.5">
+            <ProgramLogo program={program as ProgramCode} className="h-6" />
+            <ul className="space-y-2">
+              {list.map((it) => {
+                const k = favKey(program, it.teamNumber);
+                return (
+                  <FavoriteRow
+                    key={k}
+                    it={it}
+                    current={currentOf(k)}
+                    pastCount={(events[k]?.events ?? []).filter((e) => e.timing === "past").length}
+                    detail={live[k]}
+                    t={t}
+                  />
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </PullToRefresh>
+  );
+}
+
+function FavoriteRow({
+  it,
+  current,
+  pastCount,
+  detail,
+  t,
+}: {
+  it: WatchedTeam;
+  current: SchoolEventItem | undefined;
+  pastCount: number;
+  detail: SchoolEventDetail | undefined;
+  t: MonitorText;
+}) {
+  const now = useNow();
+  const x = detail?.teams.find((tt) => tt.team.number.toUpperCase() === it.teamNumber.toUpperCase());
+  const ref = x ? detail?.teamNames[String(x.team.id)] : undefined;
+  const next = x?.matches.find((m) => !matchStarted(m)) ?? null;
+  const eventHref = current ? `/school/${current.event.id}?track=${encodeURIComponent(it.teamNumber)}` : null;
+
+  return (
+    <li className="space-y-2 rounded-lg border border-border bg-card px-3 py-2">
+      {/* Team + how it is doing at this event (rank · W/L/T in the chip). */}
+      <Link
+        href={eventHref ?? `/find?q=${encodeURIComponent(it.teamNumber)}`}
+        className="flex items-center gap-2"
+      >
+        <div className="min-w-0 flex-1 space-y-1">
+          <TeamChip
+            team={{
+              number: it.teamNumber,
+              name: ref?.name ?? x?.team.teamName ?? it.teamName,
+              country: ref?.country ?? x?.team.country,
+              rank: ref?.rank ?? x?.rank?.rank ?? null,
+              record: ref?.record ?? null,
+            }}
+            variant="plain"
+          />
+          {x && <EventStats matches={x.matches} teamId={x.team.id} skills={x.skills} t={t} />}
+        </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+      </Link>
+
+      {current && eventHref && (
+        <Link
+          href={eventHref}
+          className={cn("block space-y-1.5 rounded-md border px-2.5 py-1.5 text-sm", current.timing === "live" ? "state-active" : "state-future")}
+        >
+          <span className="flex items-center gap-2">
+            {current.timing === "live" ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">
+                <LiveDot /> {t.live}
+              </span>
+            ) : (
+              <span className="shrink-0 font-semibold">{fmtRange(current.event.start, current.event.end, t.locale)}</span>
+            )}
+            <span className="min-w-0 flex-1 truncate">{current.event.name}</span>
+          </span>
+          {/* Today: the next match, so it isn't missed. */}
+          {next && x && <NextFacts match={next} queue={x.ahead != null ? { ahead: x.ahead, eta: x.eta } : null} now={now} t={t} />}
+        </Link>
+      )}
+
+      {pastCount > 0 && (
+        <Link href={`/find?q=${encodeURIComponent(it.teamNumber)}`} className="inline-block text-xs text-muted-foreground hover:text-foreground">
+          {t.pastEvents(pastCount)} →
+        </Link>
+      )}
+    </li>
   );
 }

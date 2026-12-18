@@ -1,49 +1,41 @@
 "use client";
 
-import type { ProfileData } from "@/components/TeamProfileView";
 import type { SchoolEventItem } from "@/lib/school";
 import { readLocal, writeLocal } from "@/lib/school-match";
 
 /*
- * Favorites season stats, kept on this device and refreshed in the
- * background: starring a team prefetches its stats right away; the
- * Favorites screen paints the stored copy instantly and only refetches
- * entries older than MAX_AGE.
+ * Favorites: each starred team's events (live / next / past), kept on this
+ * device and refreshed in the background. Starring prefetches right away;
+ * the Favorites screen paints the stored copy instantly and refetches only
+ * entries older than MAX_AGE. (Live match data is fetched by the screen.)
  */
 
-const KEY = "vex-scout:fav-stats";
-const MAX_AGE = 60 * 60 * 1000; // 1 h — season stats change slowly
+const KEY = "vex-scout:fav-events";
+const MAX_AGE = 60 * 60 * 1000; // event lists change slowly
 
-type Entry = { at: number; data: ProfileData; events?: SchoolEventItem[] };
-export type FavStats = Entry;
+export type FavEntry = { at: number; events: SchoolEventItem[] };
 export const favKey = (program: string, number: string) => `${program}:${number.toUpperCase()}`;
 
-export function readFavStats(): Record<string, Entry> {
-  return readLocal<Record<string, Entry>>(KEY) ?? {};
+export function readFavStats(): Record<string, FavEntry> {
+  return readLocal<Record<string, FavEntry>>(KEY) ?? {};
 }
 
-const inflight = new Map<string, Promise<Entry | null>>();
+const inflight = new Map<string, Promise<FavEntry | null>>();
 
-/**
- * Fetch + store one team's season stats AND its events (live / next / past)
- * — deduped, fire-and-forget safe.
- */
-export function prefetchFavStats(program: string, number: string, force = false): Promise<Entry | null> {
+/** Fetch + store one team's events (deduped). Fire-and-forget safe. */
+export function prefetchFavStats(program: string, number: string, force = false): Promise<FavEntry | null> {
   const k = favKey(program, number);
   const hit = readFavStats()[k];
-  if (!force && hit?.events && Date.now() - hit.at < MAX_AGE) return Promise.resolve(hit);
+  if (!force && hit && Date.now() - hit.at < MAX_AGE) return Promise.resolve(hit);
   const running = inflight.get(k);
   if (running) return running;
-  const n = encodeURIComponent(number);
-  const p = Promise.all([
-    fetch(`/api/team-profile?team=${n}&program=${program}`).then((r) => (r.ok ? r.json() : null)),
-    fetch(`/api/school/team-search?number=${n}`).then((r) => (r.ok ? r.json() : null)),
-  ])
-    .then(([data, search]) => {
-      if (!data) return null;
+  const p = fetch(`/api/school/team-search?number=${encodeURIComponent(number)}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((search) => {
+      if (!search) return null;
       const events: SchoolEventItem[] =
-        (search?.results ?? []).find((x: { team: { program: string } }) => x.team.program === program)?.events ?? [];
-      const entry: Entry = { at: Date.now(), data: data as ProfileData, events };
+        (search.results ?? []).find((x: { team: { program: string } }) => x.team.program === program)?.events ?? [];
+      const entry: FavEntry = { at: Date.now(), events };
       writeLocal(KEY, { ...readFavStats(), [k]: entry });
       return entry;
     })

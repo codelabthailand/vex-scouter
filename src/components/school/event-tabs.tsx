@@ -73,7 +73,11 @@ export function TimeView({ teams, data, t }: { teams: TeamAtEvent[]; data: Schoo
     return [...byId.values()].sort((a, b) => playOrder(a.m, b.m));
   }, [teams]);
 
-  const delayOf = (m: Match) => Math.max(0, data.divisions.find((d) => d.id === m.division?.id)?.delayMin ?? 0);
+  // Same rule as queueFor: today's delay only shifts today's matches.
+  const delayOf = (m: Match) =>
+    m.scheduled && new Date(m.scheduled).toDateString() === new Date().toDateString()
+      ? Math.max(0, data.divisions.find((d) => d.id === m.division?.id)?.delayMin ?? 0)
+      : 0;
   const ctx = { data };
 
   if (!rows.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noMoreMatches}</div>;
