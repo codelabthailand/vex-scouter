@@ -18,7 +18,7 @@ import {
 } from "@/lib/school-match";
 import { LiveDot, ProgramLogo } from "./parts";
 import { PullToRefresh } from "@/components/PullToRefresh";
-import { AllTeamsView, AwardsView, MatchesView, RankTable, SkillsTable, TimeView } from "./event-tabs";
+import { AllTeamsView, AwardsView, BracketView, MatchesView, RankTable, SkillsTable, TimeView } from "./event-tabs";
 import { AppHeader } from "@/components/AppHeader";
 import { RefreshCw } from "lucide-react";
 import { Flag } from "@/components/Flag";
@@ -42,16 +42,21 @@ export function SchoolEventView({
   eventId,
   team,
   track = [],
+  initialTab = null,
 }: {
   eventId: number;
   team: string | null;
+  /** ?tab= — open on that section (e.g. "matches" from a team's "whole event" link). */
+  initialTab?: string | null;
   /** Team numbers to follow (favorites / a searched team). Empty = school. */
   track?: string[];
 }) {
   const trackQs = track.length ? `track=${track.map(encodeURIComponent).join(",")}` : "";
   // Quick filter: one of our teams at this event, or all (null).
   const [quick, setQuick] = useState<string | null>(null);
-  const [tab, setTab] = useState<EventTab>("teams");
+  const [tab, setTab] = useState<EventTab>(() =>
+    (EVENT_TABS as readonly string[]).includes(initialTab ?? "") ? (initialTab as EventTab) : "teams",
+  );
   const { t } = useMonitorText();
   const cacheKey = `vex-scout:school-event:${eventId}:${track.join(",")}`;
   const [data, setData] = useState<SchoolEventDetail | null>(null);
@@ -184,7 +189,7 @@ export function SchoolEventView({
               ))}
           </div>
 
-          {!single && <EventTabs value={tab} onChange={setTab} t={t} />}
+          {!single && <EventTabs value={tab} onChange={setTab} t={t} bracket={data.program === "V5RC"} />}
 
           {!single && (tab === "teams" || tab === "time") && (data.teams.length ?? 0) > 1 && (
             <QuickFilter
@@ -199,6 +204,8 @@ export function SchoolEventView({
             <TimeView teams={teams} data={data} t={t} />
           ) : !single && tab === "matches" ? (
             <MatchesView data={data} ourIds={ourIds} t={t} />
+          ) : !single && tab === "bracket" ? (
+            <BracketView data={data} ourIds={ourIds} t={t} />
           ) : !single && tab === "allteams" ? (
             <AllTeamsView data={data} ourIds={ourIds} t={t} />
           ) : !single && tab === "awards" ? (
@@ -257,6 +264,7 @@ function TeamCard({
     country: team.country,
     rank: rank?.rank ?? null,
     record: team.program === "V5RC" && rank ? { w: rank.wins ?? 0, l: rank.losses ?? 0, t: rank.ties ?? 0 } : null,
+    avg: team.program === "VIQRC" ? (rank?.avgPoints ?? null) : null,
   };
 
   return (
@@ -321,14 +329,27 @@ function QuickFilter({
   );
 }
 
-type EventTab = "teams" | "time" | "matches" | "rank" | "skills" | "allteams" | "awards";
+const EVENT_TABS = ["teams", "time", "matches", "bracket", "rank", "skills", "allteams", "awards"] as const;
+type EventTab = (typeof EVENT_TABS)[number];
 
 /** The event screen's sections (VEX Via style); scrolls sideways on a phone. */
-function EventTabs({ value, onChange, t }: { value: EventTab; onChange: (v: EventTab) => void; t: MonitorText }) {
+function EventTabs({
+  value,
+  onChange,
+  t,
+  bracket,
+}: {
+  value: EventTab;
+  onChange: (v: EventTab) => void;
+  t: MonitorText;
+  /** V5 only — IQ finals are teamwork, no bracket. */
+  bracket: boolean;
+}) {
   const tabs: [EventTab, string][] = [
     ["teams", t.tabTeams],
     ["time", t.tabTime],
     ["matches", t.tabMatches],
+    ...(bracket ? ([["bracket", t.tabBracket]] as [EventTab, string][]) : []),
     ["rank", t.tabRank],
     ["skills", t.tabSkills],
     ["allteams", t.tabAllTeams],

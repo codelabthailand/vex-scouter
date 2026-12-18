@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Clock, LocateFixed, MapPin, Trophy } from "lucide-react";
+import Link from "next/link";
+import { CircleHelp, Clock, LocateFixed, MapPin, Trophy } from "lucide-react";
 import { TeamChip } from "@/components/TeamChip";
 import { cn } from "@/lib/utils";
 import { toAlliance } from "@/lib/alliance";
@@ -11,7 +12,7 @@ import type { Match } from "@/lib/robotevents/schemas";
 import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { Input } from "@/components/ui/input";
-import { fmtRecord, fmtRelDay, rankColClass, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
+import { ROUNDS, fmtRecord, fmtRelDay, isElim, rankColClass, roundStage, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
 import { SkillsQuota, isScored, refOf } from "./match-parts";
 
 /*
@@ -47,7 +48,7 @@ function ScopedChip({
   const ref = refOf(data.teamNames, id);
   return (
     <TeamChip
-      team={bare ? { ...ref, rank: null, record: null } : ref}
+      team={bare ? { ...ref, rank: null, record: null, avg: null } : ref}
       alliance={alliance}
       highlight={highlight}
       variant={variant}
@@ -140,6 +141,8 @@ export function TimeView({ teams, data, t }: { teams: TeamAtEvent[]; data: Schoo
 
 /* ───────────── Rankings ───────────── */
 
+type Metric = "rank" | "opr" | "dpr" | "ccwm";
+
 function DivisionPicker({
   data,
   value,
@@ -169,13 +172,32 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
       count.set(r.divisionId, (count.get(r.divisionId) ?? 0) + 1);
     return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? data.rankings[0]?.divisionId ?? null;
   });
-  const rows = data.rankings.filter((r) => div == null || r.divisionId === div);
+  // Sort by the official rank or a power rating (lib/opr); DPR: lower = better.
+  const [metric, setMetric] = useState<Metric>("rank");
+  const inDiv = data.rankings.filter((r) => div == null || r.divisionId === div);
+  const rows =
+    metric === "rank"
+      ? inDiv
+      : [...inDiv].sort((a, b) =>
+          metric === "dpr" ? (a.dpr ?? 1e9) - (b.dpr ?? 1e9) : (b[metric] ?? -1e9) - (a[metric] ?? -1e9),
+        );
+  const hasPower = inDiv.some((r) => r.opr != null);
   const rankCol = rankColClass(Math.max(0, ...rows.map((r) => r.rank)));
   const ctx = { data };
   if (!data.rankings.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noRankings}</div>;
   return (
     <div className="space-y-2">
       <DivisionPicker data={data} value={div} onChange={setDiv} />
+      {hasPower && (
+        <FilterPills<Metric>
+          options={(coop ? (["rank", "opr"] as const) : (["rank", "opr", "dpr", "ccwm"] as const)).map((m) => ({
+            value: m,
+            label: m === "rank" ? t.sortRank : m.toUpperCase(),
+          }))}
+          value={metric}
+          onChange={setMetric}
+        />
+      )}
       <ul className="space-y-1">
         {rows.map((r) => (
           <li
@@ -193,10 +215,22 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
             {/* Same two-line cell as Skills: value on top, matches played below. */}
             <span className="shrink-0 text-right">
               <span className="fact block">
-                {coop ? (r.avgPoints != null ? r.avgPoints.toFixed(1) : "—") : fmtRecord({ w: r.wins, l: r.losses, t: r.ties })}
+                {metric !== "rank"
+                  ? (r[metric]?.toFixed(1) ?? "—")
+                  : coop
+                    ? r.avgPoints != null
+                      ? r.avgPoints.toFixed(1)
+                      : "—"
+                    : fmtRecord({ w: r.wins, l: r.losses, t: r.ties })}
               </span>
               <span className="block text-[11px] text-muted-foreground">
-                {t.played} <span className="font-mono tabular-nums">{r.played}/{r.total}</span>
+                {metric !== "rank" && !coop ? (
+                  <span className="font-mono tabular-nums">{fmtRecord({ w: r.wins, l: r.losses, t: r.ties })}</span>
+                ) : (
+                  <>
+                    {t.played} <span className="font-mono tabular-nums">{r.played}/{r.total}</span>
+                  </>
+                )}
               </span>
             </span>
             {/* Our rows (V5): the tie-breakers behind the rank — WP, then AP, then SP. */}
@@ -222,8 +256,14 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{coop ? t.rankHintIQ : t.rankHintV5}</p>
-      <FindOursButton label={t.findOurs} deps={div} />
+      <p className="text-xs text-muted-foreground">
+        {metric === "rank" ? (coop ? t.rankHintIQ : t.rankHintV5) : t.oprHint}
+      </p>
+      <Link href={`/guide#${metric === "rank" ? "rank" : metric}`} className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
+        <CircleHelp className="h-3.5 w-3.5" />
+        {t.guideLink}
+      </Link>
+      <FindOursButton label={t.findOurs} deps={`${div}:${metric}`} />
     </div>
   );
 }
@@ -396,6 +436,127 @@ export function MatchesView({ data, ourIds, t }: { data: SchoolEventDetail; ourI
         })}
       </ul>
       <FindOursButton label={t.findOurs} deps={`${div}:${oursOnly}`} />
+    </div>
+  );
+}
+
+/* ───────────── Bracket (V5 eliminations) ───────────── */
+
+/**
+ * Elimination bracket as stacked rounds (R16 → QF → SF → F) — a phone can't
+ * fit bracket columns. One card per pairing: both alliances, every match's
+ * score (finals can be best of 3), the winner's line bold. Ours tinted.
+ */
+export function BracketView({ data, ourIds, t }: { data: SchoolEventDetail; ourIds: Set<number>; t: MonitorText }) {
+  const [div, setDiv] = useState<number | null>(() => ourDivision(data));
+  const ctx = { data };
+  const elim = (data.allMatches ?? []).filter(
+    (m) => isElim(m) && (div == null || data.divisions.length < 2 || (m.division?.id ?? null) === div),
+  );
+  if (!elim.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.bracketWaiting}</div>;
+
+  // round → instance → matches of that pairing
+  const stages = new Map<number, Map<number, Match[]>>();
+  for (const m of elim) {
+    const byInst = stages.get(m.round) ?? new Map<number, Match[]>();
+    byInst.set(m.instance ?? 1, [...(byInst.get(m.instance ?? 1) ?? []), m]);
+    stages.set(m.round, byInst);
+  }
+  const stageName: Record<string, string> = { R16: t.stageR16, QF: t.stageQF, SF: t.stageSF, F: t.stageF };
+  const rounds = [...stages.keys()].sort((a, b) => roundStage(a) - roundStage(b));
+
+  return (
+    <div className="space-y-4">
+      <DivisionPicker data={data} value={div} onChange={setDiv} />
+      {rounds.map((round) => (
+        <section key={round} className="space-y-1.5">
+          <h3 className="text-xs font-semibold text-muted-foreground">
+            {stageName[ROUNDS[round]?.code ?? ""] ?? ROUNDS[round]?.code ?? `R${round}`}
+          </h3>
+          <ul className="space-y-1.5">
+            {[...stages.get(round)!.entries()]
+              .sort((a, b) => a[0] - b[0])
+              .map(([inst, ms]) => {
+                const games = [...ms].sort((a, b) => a.matchnum - b.matchnum);
+                const first = games[0];
+                // Wins per alliance colour across the pairing's games.
+                const wins = new Map<string, number>();
+                for (const g of games) {
+                  if (!isScored(g)) continue;
+                  const [a, b] = g.alliances;
+                  if (!a || !b || (a.score ?? 0) === (b.score ?? 0)) continue;
+                  const w = (a.score ?? 0) > (b.score ?? 0) ? a.color : b.color;
+                  wins.set(w, (wins.get(w) ?? 0) + 1);
+                }
+                const best = Math.max(0, ...wins.values());
+                const done = games.every(isScored) && best > 0;
+                const ours = first.alliances.some((a) => (a.teams ?? []).some((x) => ourIds.has(x.team.id)));
+                return (
+                  <li
+                    key={inst}
+                    data-our-row={ours ? "" : undefined}
+                    className={cn("rounded-md border px-2 py-1.5 text-sm", ours ? "state-active" : "state-past")}
+                  >
+                    <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <span className="fact text-foreground">
+                        {ROUNDS[round]?.code ?? `R${round}`} {inst}
+                      </span>
+                      {!isScored(games[games.length - 1]) && (
+                        <span>{fmtTime(games[games.length - 1].started ?? games[games.length - 1].scheduled, t.locale)}</span>
+                      )}
+                    </div>
+                    {first.alliances.map((a) => {
+                      const won = done && (wins.get(a.color) ?? 0) === best;
+                      return (
+                        <div key={a.color} className="flex min-w-0 items-center gap-1 py-0.5">
+                          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                            {(a.teams ?? []).map((x) => (
+                              <ScopedChip
+                                key={x.team.id}
+                                id={x.team.id}
+                                ctx={ctx}
+                                variant="compact"
+                                highlight={ourIds.has(x.team.id)}
+                                alliance={toAlliance(a.color)}
+                              />
+                            ))}
+                            {won && <Trophy className="h-4 w-4 shrink-0 text-primary" />}
+                          </span>
+                          {/* Every game's score for this alliance (best of 3 in finals). */}
+                          <span className="flex shrink-0 gap-2">
+                            {games.map((g) => {
+                              const mine = g.alliances.find((x) => x.color === a.color);
+                              const other = g.alliances.find((x) => x.color !== a.color);
+                              const win = isScored(g) && (mine?.score ?? 0) > (other?.score ?? 0);
+                              return (
+                                <span
+                                  key={g.id}
+                                  className={cn(
+                                    "fact w-8 text-right",
+                                    !isScored(g)
+                                      ? "text-muted-foreground"
+                                      : win
+                                        ? toAlliance(a.color) === "red"
+                                          ? "font-bold text-alliance-red"
+                                          : "font-bold text-alliance-blue"
+                                        : "text-muted-foreground",
+                                  )}
+                                >
+                                  {isScored(g) ? (mine?.score ?? 0) : "—"}
+                                </span>
+                              );
+                            })}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </li>
+                );
+              })}
+          </ul>
+        </section>
+      ))}
+      <FindOursButton label={t.findOurs} deps={div} />
     </div>
   );
 }

@@ -55,6 +55,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
         country?: string | null;
         rank?: number | null;
         record?: { w: number; l: number; t: number } | null;
+        avg?: number | null;
       }
     > = {};
     // Baseline: alliance team.name is the team number (roster may be missing).
@@ -73,6 +74,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       if (!ref) continue;
       ref.rank = r.rank;
       if (programCode === "V5RC") ref.record = { w: r.wins ?? 0, l: r.losses ?? 0, t: r.ties ?? 0 };
+      else ref.avg = r.average_points ?? null; // IQ: no W-L-T, the chip shows the average
     }
 
     const skills = summarizeSkills(data.skills.filter((k) => k.team.id === teamId));

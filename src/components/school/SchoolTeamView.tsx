@@ -98,7 +98,7 @@ export function SchoolTeamView({
         subtitle={cached?.event.name}
       />
       <Link
-        href={`/monitor/${eventId}?track=${encodeURIComponent(number)}`}
+        href={`/monitor/${eventId}?track=${encodeURIComponent(number)}&tab=matches`}
         className="mb-3 inline-block text-sm text-primary hover:underline"
       >
         {t.wholeEvent} →

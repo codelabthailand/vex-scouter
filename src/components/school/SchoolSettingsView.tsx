@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
-import { Moon, Sun } from "lucide-react";
+import { BookOpen, ChevronRight, Moon, Sun } from "lucide-react";
 import { Flag } from "@/components/Flag";
 import { cn } from "@/lib/utils";
 import { useMonitorSettings } from "@/lib/monitor-settings";
@@ -61,6 +62,15 @@ export function SchoolSettingsView() {
           ]}
         />
       </Section>
+
+      <Link
+        href="/guide"
+        className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-3 text-sm font-semibold"
+      >
+        <BookOpen className="h-4 w-4 text-primary" />
+        <span className="flex-1">{t.guideLink}</span>
+        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+      </Link>
     </div>
   );
 }

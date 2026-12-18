@@ -1,5 +1,6 @@
 import { getTeamEvents } from "@/lib/robotevents/events";
 import { loadEventData } from "@/lib/event-cache";
+import { powerRatings, type PowerRating } from "@/lib/opr";
 import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findCurrentSeason } from "@/lib/robotevents/season";
 import { PROGRAMS, findProgram, type ProgramCode } from "@/lib/robotevents/programs";
@@ -10,6 +11,7 @@ import {
   divisionDelay,
   matchLabel,
   matchStarted,
+  playOrder,
   queueFor,
   summarizeSkills,
   timingOf,
@@ -90,12 +92,6 @@ function toInfo(e: EventRef): SchoolEventInfo {
     country: e.location?.country ?? null,
   };
 }
-
-const playOrder = (a: Match, b: Match) =>
-  new Date(a.scheduled ?? 0).getTime() - new Date(b.scheduled ?? 0).getTime() ||
-  a.round - b.round ||
-  (a.instance ?? 0) - (b.instance ?? 0) ||
-  a.matchnum - b.matchnum;
 
 export async function loadRoster(): Promise<SchoolTeam[]> {
   const lists = await Promise.all(
@@ -282,8 +278,12 @@ export function getSchoolEvent(
         ? rankings.map((r) => [r.team.id, { w: r.wins ?? 0, l: r.losses ?? 0, t: r.ties ?? 0 }])
         : [],
     );
+    const avgById = new Map(
+      program === "VIQRC" ? rankings.map((r) => [r.team.id, r.average_points ?? null] as const) : [],
+    );
     for (const t of eventTeams) {
       teamNames[String(t.id)] = {
+        avg: avgById.get(t.id) ?? null,
         number: t.number,
         name: t.team_name ?? null,
         country: t.location?.country ?? null,
@@ -296,6 +296,7 @@ export function getSchoolEvent(
       for (const [id, ref] of Object.entries(teamNames)) {
         ref.rank ??= rankById.get(Number(id)) ?? null;
         ref.record ??= recordById.get(Number(id)) ?? null;
+        ref.avg ??= avgById.get(Number(id)) ?? null;
       }
 
     // Full standings for the Rankings / Skills tabs.
@@ -311,8 +312,15 @@ export function getSchoolEvent(
           qual.set(x.team.id, c);
         }
     }
+    // OPR / DPR / CCWM per division (one regression per division).
+    const power = new Map<number, PowerRating>();
+    for (const arr of byDivision.values())
+      for (const [id, p] of powerRatings(arr, program === "VIQRC")) power.set(id, p);
     const rankRows: RankRow[] = rankings
       .map((r) => ({
+        opr: power.get(r.team.id)?.opr ?? null,
+        dpr: power.get(r.team.id)?.dpr ?? null,
+        ccwm: power.get(r.team.id)?.ccwm ?? null,
         played: qual.get(r.team.id)?.played ?? 0,
         total: qual.get(r.team.id)?.total ?? 0,
         teamId: r.team.id,
@@ -373,6 +381,7 @@ export function getSchoolEvent(
     const awardRows: AwardRow[] = [...awards]
       .sort((a, b) => (a.order ?? 99) - (b.order ?? 99))
       .map((a) => ({
+        id: a.id,
         // "Excellence Award - High School (VRC/VEXU/VAIRC)" → drop the program list.
         title: a.title.replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+/g, " ").trim(),
         teamIds: (a.teamWinners ?? []).map((w) => w.team.id),

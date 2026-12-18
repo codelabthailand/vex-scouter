@@ -219,6 +219,7 @@ function FavoriteRow({
               country: ref?.country ?? x?.team.country,
               rank: ref?.rank ?? x?.rank?.rank ?? null,
               record: ref?.record ?? null,
+              avg: ref?.avg ?? null,
             }}
             variant="plain"
           />

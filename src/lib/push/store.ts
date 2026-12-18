@@ -38,7 +38,8 @@ export async function listSubscriptions(): Promise<PushSubRow[]> {
 }
 
 /** Claim (endpoint, match, kind) once. true = first time → send it. */
-export async function claimSend(endpoint: string, matchId: number, kind: "result" | "next"): Promise<boolean> {
+/** First caller wins; match_id holds the award id for kind "award". */
+export async function claimSend(endpoint: string, matchId: number, kind: "result" | "next" | "award"): Promise<boolean> {
   const rows = (await rest("vexhub_push_sent?on_conflict=endpoint,match_id,kind", {
     method: "POST",
     prefer: "resolution=ignore-duplicates,return=representation",

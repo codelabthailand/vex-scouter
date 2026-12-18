@@ -132,6 +132,7 @@ export type SchoolEventDetail = {
 export type RosterRow = { teamId: number; organization: string | null; city: string | null };
 
 export type AwardRow = {
+  id: number;
   title: string;
   teamIds: number[];
   /** Individual awards (volunteer, mentor …) name people, not teams. */
@@ -151,6 +152,10 @@ export type RankRow = {
   ap: number | null;
   sp: number | null;
   avgPoints: number | null;
+  /** Computed from qualification scores (lib/opr); DPR/CCWM null for IQ. */
+  opr: number | null;
+  dpr: number | null;
+  ccwm: number | null;
   /** Qualification matches played / scheduled (same "M x/y" as team cards). */
   played: number;
   total: number;

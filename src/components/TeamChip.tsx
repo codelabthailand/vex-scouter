@@ -14,6 +14,8 @@ export type TeamRef = {
   rank?: number | null;
   /** V5 win/loss/tie at the current event (IQ has none). */
   record?: { w: number; l: number; t: number } | null;
+  /** IQ average qualification score at the current event (IQ has no W-L-T). */
+  avg?: number | null;
 };
 
 /**
@@ -86,11 +88,11 @@ export function TeamChip({
           {maxName ? shortText(team.name, maxName) : team.name}
         </span>
       )}
-      {variant !== "compact" && (team.rank != null || team.record) && (
+      {variant !== "compact" && (team.rank != null || team.record || team.avg != null) && (
         <span className="rank-badge">
           {team.rank != null && `#${team.rank}`}
-          {team.rank != null && team.record && " · "}
-          {team.record && fmtRecord(team.record)}
+          {team.rank != null && (team.record || team.avg != null) && " · "}
+          {team.record ? fmtRecord(team.record) : team.avg != null && team.avg.toFixed(1)}
         </span>
       )}
     </Tag>

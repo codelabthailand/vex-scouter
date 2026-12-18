@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Cake,
   Settings,
   Search,
@@ -35,6 +36,8 @@ export const PRIMARY_NAV: NavItem[] = [
 // Rankings live in each event's "Ranking" tab; Compare removed (owner).
 export const TOOLS_NAV: NavItem[] = [
   { href: "/age-check", label: "Age Check", icon: Cake },
+  // What Rank / WP / OPR / CCWM … mean (bilingual, follows Settings).
+  { href: "/guide", label: "Guide", icon: BookOpen },
   // Coach-monitor settings (teams I coach, text size, theme, language).
   { href: "/settings", label: "Settings", icon: Settings },
 ];

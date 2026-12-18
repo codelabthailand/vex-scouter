@@ -33,11 +33,13 @@ const timeOf = (iso: string, lang: string) =>
 const PUSH_TEXT = {
   th: {
     pts: "คะแนน",
+    award: (team: string) => `🏆 ${team} ได้รางวัล`,
     queue: (n: number) => `อีก ${n} คิว`,
     soon: (team: string, mins: number) => `${team} แข่งอีก ~${mins} นาที`,
   },
   en: {
     pts: "pts",
+    award: (team: string) => `🏆 ${team} won an award`,
     queue: (n: number) => `${n} ahead`,
     soon: (team: string, mins: number) => `${team} plays in ~${mins} min`,
   },
@@ -104,6 +106,23 @@ export async function runPushCron(now = Date.now()) {
           // Claim even when old so it never fires later; send only if recent.
           if ((await claimSend(s.endpoint, m.id, "result")) && recent) {
             if (await sendPush(s, { title: `${x.team.number} ${x.team.teamName ?? ""}`.trim(), body, url, tag: `r${m.id}` })) stats.sent++;
+          }
+        }
+      }
+
+      // Awards: once per device per award (rides the "results" switch).
+      for (const a of detail.awards ?? []) {
+        if (!a.teamIds.includes(x.team.id)) continue;
+        for (const s of followers) {
+          if (!s.notify_results) continue;
+          try {
+            if (await claimSend(s.endpoint, a.id, "award")) {
+              if (await sendPush(s, { title: textOf(s.lang).award(x.team.number), body: a.title, url, tag: `a${a.id}` })) stats.sent++;
+            }
+          } catch (e) {
+            // Table not migrated for "award" yet (check constraint) — skip, never break match pushes.
+            console.warn("[push] award", e);
+            break;
           }
         }
       }
