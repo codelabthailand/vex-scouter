@@ -79,7 +79,7 @@ export function Result({ match, teamId, t }: { match: Match; teamId: number; t: 
       <span
         className={cn(
           "rounded px-1.5 text-sm font-bold text-white",
-          res === "win" ? "bg-green-600" : res === "loss" ? "bg-alliance-red" : "bg-muted-foreground",
+          res === "win" ? "bg-result-win" : res === "loss" ? "bg-result-loss" : "bg-result-tie",
         )}
       >
         {t[res]}

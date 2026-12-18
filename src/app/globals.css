@@ -30,9 +30,13 @@
   --color-tier-silver: #8a8a8a;
   --color-tier-bronze: #a0632a;
 
-  /* VEX alliance sides — used by AllianceTone / TeamChip (src/lib/alliance.ts). */
-  --color-alliance-red: #e5383b;
-  --color-alliance-blue: #2563eb;
+  /* VEX alliance sides (src/lib/alliance.ts) + monitor results — values per
+     theme mode live in :root / .dark. */
+  --color-alliance-red: var(--alliance-red);
+  --color-alliance-blue: var(--alliance-blue);
+  --color-result-win: var(--result-win);
+  --color-result-loss: var(--result-loss);
+  --color-result-tie: var(--result-tie);
 
   --font-sans: var(--font-plex-thai), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -77,6 +81,17 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.577 0.245 27.325 / 0.3);
+  /* Monitor states + results — one pair per theme mode (swap themes here). */
+  --state-past: oklch(0.955 0.006 260);         /* played: cool grey fill */
+  --state-past-rail: oklch(0.68 0.015 260);
+  --state-active: oklch(0.577 0.245 27.325 / 0.1); /* next/live: primary tint */
+  --state-active-rail: var(--primary);
+  --state-future-border: oklch(0.82 0.01 260);  /* coming up: dashed outline */
+  --result-win: oklch(0.6 0.17 150);
+  --result-loss: oklch(0.577 0.245 27.325);
+  --result-tie: oklch(0.6 0 0);
+  --alliance-red: oklch(0.6 0.22 25);
+  --alliance-blue: oklch(0.55 0.2 262);
 }
 
 .dark {
@@ -110,6 +125,16 @@
   --border: oklch(1 0 0 / 0.1);
   --input: oklch(1 0 0 / 0.15);
   --ring: oklch(0.637 0.25 27.325 / 0.4);
+  --state-past: oklch(0.245 0.012 260);
+  --state-past-rail: oklch(0.52 0.02 260);
+  --state-active: oklch(0.637 0.25 27.325 / 0.16);
+  --state-active-rail: var(--primary);
+  --state-future-border: oklch(0.42 0.015 260);
+  --result-win: oklch(0.72 0.19 150);
+  --result-loss: oklch(0.66 0.22 25);
+  --result-tie: oklch(0.7 0 0);
+  --alliance-red: oklch(0.63 0.22 25);
+  --alliance-blue: oklch(0.58 0.2 262);
 }
 
 @layer base {
@@ -148,21 +173,26 @@
   @apply shrink-0 rounded bg-black/25 px-1 font-mono text-[11px] font-semibold leading-tight;
 }
 
+/* Timeline states — colours come from the theme tokens above
+   (--state-*), so a new theme only changes :root / .dark. */
 /* Something happening now: next match, live event. */
 @utility state-active {
-  @apply border-primary bg-primary/15;
+  background-color: var(--state-active);
+  border-color: var(--state-active-rail);
 }
-/* Rows in a timeline: past = grey fill, active = primary, future = dashed. */
 
-/* Already played / finished: muted box only — chips keep their alliance
-   colours (owner: full grey hid which side we were on). */
+/* Already played: grey fill + grey rail; chips keep alliance colours. */
 @utility state-past {
-  @apply border-border border-l-muted-foreground/50 bg-muted/50;
+  background-color: var(--state-past);
+  border-color: color-mix(in oklab, var(--state-past-rail) 35%, transparent);
+  border-left-color: var(--state-past-rail);
 }
 
 /* Not played yet, not next: no fill, dashed outline. */
 @utility state-future {
-  @apply border-dashed border-border bg-transparent;
+  background-color: transparent;
+  border-style: dashed;
+  border-color: var(--state-future-border);
 }
 
 /* Monitor type scale — ONE size for every number/time/match code
