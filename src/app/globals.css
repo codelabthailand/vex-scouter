@@ -158,3 +158,9 @@
 @utility state-past {
   @apply border-border bg-muted/40;
 }
+
+/* Monitor type scale — ONE size for every number/time/match code
+   (owner: no per-spot text-lg; change it here). */
+@utility fact {
+  @apply font-mono text-base font-semibold tabular-nums;
+}

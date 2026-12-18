@@ -177,7 +177,7 @@ export function SchoolEventsView() {
                     : "border-border bg-card hover:bg-muted/40",
                 )}
               >
-                <span className="font-mono font-semibold">{n}</span>
+                <span className="fact">{n}</span>
                 {name && <span className="ml-1 text-xs text-muted-foreground">{name}</span>}
               </button>
             ))}

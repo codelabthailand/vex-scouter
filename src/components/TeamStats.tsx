@@ -62,7 +62,7 @@ type EventMatches =
   | {
       teamId: number;
       matches: Match[];
-      teamInfo: Record<string, { number: string; name: string | null }>;
+      teamInfo: Record<string, TeamRef>;
       skills: { total: number; attempts: number } | null;
     }
   | { error: string };
@@ -134,8 +134,13 @@ function TeamStatsDialog({
   const profile = pKey ? (profiles[pKey] ?? profileCache.get(pKey)) : undefined;
   const ev = eKey ? (events[eKey] ?? eventCache.get(eKey)) : undefined;
 
+  // Event roster (flags, names) + the opener's refs (ranks) — one lookup map.
+  const allNames: Record<string, TeamRef> = {
+    ...(ev && !("error" in ev) ? ev.teamInfo : {}),
+    ...(target?.names ?? {}),
+  };
   const self: TeamRef | null = target
-    ? { ...(target.names ? Object.values(target.names).find((n) => n.number === target.number) : undefined), number: target.number }
+    ? { ...Object.values(allNames).find((n) => n.number === target.number), number: target.number }
     : null;
 
   return (
@@ -193,7 +198,7 @@ function TeamStatsDialog({
                   seasonId: target.seasonId ?? undefined,
                   eventId: target.eventId,
                   eventName: target.eventName,
-                  names: { ...ev.teamInfo, ...(target.names ?? {}) },
+                  names: allNames,
                 }}
               >
                 {target.eventName && <div className="text-sm text-muted-foreground">{target.eventName}</div>}

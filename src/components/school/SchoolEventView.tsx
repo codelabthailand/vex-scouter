@@ -259,20 +259,20 @@ function NextBlock({
     >
       {/* One row of icon facts: match · time · field · queue. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-mono text-lg font-bold">{matchLabel(match)}</span>
+        <span className="fact">{matchLabel(match)}</span>
         <span className="inline-flex items-center gap-1" aria-label={t.next}>
-          <Clock className="h-5 w-5 text-primary" />
+          <Clock className="h-4 w-4 text-primary" />
           {late >= 3 && (
             <span className="text-sm text-muted-foreground line-through">{fmtTime(match.scheduled, t.locale)}</span>
           )}
-          <span className="font-mono text-lg font-bold">
+          <span className="fact">
             {late >= 3 ? "~" : ""}
             {fmtTime(late >= 3 ? x.eta : match.scheduled, t.locale)}
           </span>
         </span>
         {match.field && (
           <span className="inline-flex items-center gap-1 font-semibold">
-            <MapPin className="h-5 w-5 text-primary" /> {match.field}
+            <MapPin className="h-4 w-4 text-primary" /> {match.field}
           </span>
         )}
         {ahead != null &&
@@ -282,7 +282,7 @@ function NextBlock({
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 font-semibold">
-              <Hourglass className="h-5 w-5 text-primary" /> {t.matchesAhead(ahead)}
+              <Hourglass className="h-4 w-4 text-primary" /> {t.matchesAhead(ahead)}
             </span>
           ))}
         {until && <span className="font-semibold text-primary">{until}</span>}
@@ -305,7 +305,7 @@ function LastBlock({
     <div className="state-past rounded-md border px-3 py-2">
       <div className="flex items-center gap-x-3">
         <span className="text-xs font-semibold text-muted-foreground">{t.last}</span>
-        <span className="font-mono text-base font-bold">{matchLabel(match)}</span>
+        <span className="fact">{matchLabel(match)}</span>
         <span className="ml-auto">
           <Result match={match} teamId={teamId} t={t} />
         </span>

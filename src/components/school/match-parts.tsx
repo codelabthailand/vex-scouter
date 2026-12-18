@@ -67,7 +67,7 @@ export function Result({ match, teamId, t }: { match: Match; teamId: number; t: 
   if (!isScored(match)) return <span className="text-sm text-muted-foreground">{t.waitingScore}</span>;
   if (isCoop(match)) {
     return (
-      <span className="font-mono text-lg font-bold">
+      <span className="fact">
         {side.ourScore ?? "—"} <span className="text-xs font-normal text-muted-foreground">{t.pts}</span>
       </span>
     );
@@ -83,7 +83,7 @@ export function Result({ match, teamId, t }: { match: Match; teamId: number; t: 
       >
         {t[res]}
       </span>
-      <span className="font-mono text-lg font-bold">
+      <span className="fact">
         {side.ourScore ?? 0}–{side.theirScore ?? 0}
       </span>
     </span>
@@ -169,7 +169,7 @@ export function MatchList({
             )}
           >
             <div className="flex items-center gap-x-3 text-sm">
-              <span className="font-mono font-bold">{matchLabel(m)}</span>
+              <span className="fact">{matchLabel(m)}</span>
               <span className="text-muted-foreground">{fmtTime(m.scheduled, t.locale)}</span>
               {m.field && <span className="truncate text-muted-foreground">{m.field}</span>}
               <span className="ml-auto">{matchStarted(m) && <Result match={m} teamId={teamId} t={t} />}</span>
@@ -224,7 +224,7 @@ export function EventStats({
   const o = scored.map((m) => outcomeOf(m, teamId));
   const count = (x: Outcome) => o.filter((y) => y === x).length;
   return (
-    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono font-semibold", className)}>
+    <div className={cn("fact flex flex-wrap items-center gap-x-3 gap-y-0.5", className)}>
       {coop ? (
         <>
           <StatItem icon={TrendingUp} label={t.avg}>

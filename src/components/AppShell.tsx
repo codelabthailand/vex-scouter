@@ -71,8 +71,8 @@ export function AppShell({
 function BrandMark({ className }: { className?: string }) {
   return (
     <span className={cn("font-bold tracking-tight leading-tight", className)}>
-      <span className="text-primary">VEX</span>{" "}
-      <span className="text-brand-orange">Hub</span>
+      <span>VEX</span>{" "}
+      <span>Hub</span>
     </span>
   );
 }
