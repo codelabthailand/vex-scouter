@@ -7,7 +7,7 @@ type LoadingStateProps = {
   label?: React.ReactNode;
   /**
    * sm: tight inline spinner (h-3.5 + text-xs). Use inside cards / sections.
-   * md: large centered (h-5 + text-base + py-12). Use as a page placeholder.
+   * md: CodeLab logo loader fixed to the middle of the screen. Page placeholder.
    */
   size?: "sm" | "md";
   className?: string;
@@ -23,10 +23,12 @@ export function LoadingState({
 }: LoadingStateProps) {
   if (size === "md") {
     return (
-      // Page loader: CodeLab logo filling with water, centred on screen.
+      // Page loader: CodeLab logo filling with water, centred on the screen
+      // itself (fixed to the viewport, not the space left under the header).
+      // Clicks pass through so back / tabs still work while loading.
       <div
         className={cn(
-          "flex min-h-[55vh] flex-col items-center justify-center gap-3 text-muted-foreground",
+          "pointer-events-none fixed inset-0 z-30 flex flex-col items-center justify-center gap-3 text-muted-foreground",
           className,
         )}
       >
