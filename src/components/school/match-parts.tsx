@@ -169,7 +169,7 @@ export function NextFacts({
   t,
 }: {
   match: Match;
-  queue: { ahead: number; eta: string | null } | null;
+  queue: { ahead: number; eta: string | null; nowLabel?: string | null } | null;
   now: number;
   t: MonitorText;
 }) {
@@ -204,6 +204,9 @@ export function NextFacts({
         ) : (
           <span className="inline-flex items-center gap-1 font-semibold">
             <Hourglass className="h-3.5 w-3.5 text-primary" /> {t.matchesAhead(queue.ahead)}
+            {queue.nowLabel && (
+              <span className="font-normal text-muted-foreground">({t.fieldOn(queue.nowLabel)})</span>
+            )}
           </span>
         ))}
       {until && <span className={otherDay ? "font-semibold text-muted-foreground" : "font-semibold text-primary"}>{until}</span>}
@@ -224,7 +227,7 @@ export function MatchList({
   t: MonitorText;
   title?: React.ReactNode;
   /** Queue/ETA of the next match (queueFor) — shown on that row. */
-  queue?: { ahead: number; eta: string | null } | null;
+  queue?: { ahead: number; eta: string | null; nowLabel?: string | null } | null;
 }) {
   const now = useNow();
   if (!matches.length) return null;

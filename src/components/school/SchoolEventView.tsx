@@ -203,7 +203,7 @@ export function SchoolEventView({
                 teamId={single.team.id}
                 t={t}
                 title={t.allMatches(single.matches.length)}
-                queue={single.ahead != null ? { ahead: single.ahead, eta: single.eta } : null}
+                queue={single.ahead != null ? { ahead: single.ahead, eta: single.eta, nowLabel: single.nowLabel } : null}
               />
               <Link href={`/school/${data.event.id}`} className="inline-block text-sm text-primary hover:underline">
                 {t.seeAllTeams}
@@ -289,7 +289,7 @@ function NextBlock({
 }) {
   return (
     <div className="state-active rounded-md border px-3 py-2">
-      <NextFacts match={match} queue={x.ahead != null ? { ahead: x.ahead, eta: x.eta } : null} now={now} t={t} />
+      <NextFacts match={match} queue={x.ahead != null ? { ahead: x.ahead, eta: x.eta, nowLabel: x.nowLabel } : null} now={now} t={t} />
       <Teams match={match} teamId={x.team.id} t={t} />
     </div>
   );

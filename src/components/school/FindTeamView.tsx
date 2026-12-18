@@ -10,7 +10,7 @@ import { TeamChip } from "@/components/TeamChip";
 import { useMonitorText } from "@/lib/i18n/monitor";
 import { readLocal, writeLocal } from "@/lib/school-match";
 import type { TeamSearchResult } from "@/app/api/school/team-search/route";
-import { EventRow } from "./SchoolEventsView";
+import { EventGroups, EventRow } from "./SchoolEventsView";
 import { ProgramLogo } from "./parts";
 
 const RECENT_KEY = "vex-scout:recent-teams";
@@ -125,27 +125,18 @@ export function FindTeamView() {
           </div>
           {team.organization && <div className="text-xs text-muted-foreground">{team.organization}</div>}
           {events.length ? (
-            // Live / upcoming first, then a "Past events" heading.
-            [
-              { key: "now", label: null, list: events.filter((e) => e.timing !== "past") },
-              { key: "past", label: t.pastEventsTitle, list: events.filter((e) => e.timing === "past") },
-            ]
-              .filter((g) => g.list.length)
-              .map((g) => (
-                <div key={g.key} className="space-y-1.5">
-                  {g.label && <h3 className="pt-2 text-sm font-semibold text-muted-foreground">{g.label}</h3>}
-                  <ul className="space-y-2">
-                    {g.list.map((e) => (
-                      <EventRow
-                        key={e.event.id}
-                        item={e}
-                        href={`/school/${e.event.id}?track=${encodeURIComponent(team.number)}`}
-                        t={t}
-                      />
-                    ))}
-                  </ul>
-                </div>
-              ))
+            <EventGroups
+              events={events}
+              t={t}
+              row={(e) => (
+                <EventRow
+                  key={e.event.id}
+                  item={e}
+                  href={`/school/${e.event.id}?track=${encodeURIComponent(team.number)}`}
+                  t={t}
+                />
+              )}
+            />
           ) : (
             <div className="py-6 text-center text-sm text-muted-foreground">{t.noEvents}</div>
           )}

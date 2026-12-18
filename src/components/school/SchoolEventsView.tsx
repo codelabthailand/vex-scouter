@@ -37,7 +37,6 @@ export function SchoolEventsView() {
   const [error, setError] = useState<string | null>(null);
   const [, setLoading] = useState(false);
   const [program, setProgram] = useState<ProgramCode>("VIQRC");
-  const [showPast, setShowPast] = useState(false);
   const [mode, setMode] = useState<Mode>("school");
 
   const load = useCallback(async (fresh: boolean) => {
@@ -152,38 +151,59 @@ export function SchoolEventsView() {
 
       {data && (!filterMine || settings.myTeams.length > 0) && (
         <>
-          {current.length ? (
-            <ul className="space-y-2">
-              {current.map((e) => (
-                <EventRow key={e.event.id} item={e} mine={filterMine} t={t} />
-              ))}
-            </ul>
+          {current.length || past.length ? (
+            <EventGroups events={[...current, ...past]} t={t} collapsePast row={(e) => <EventRow key={e.event.id} item={e} mine={filterMine} t={t} />} />
           ) : (
             <EmptyState title={t.noEvents} />
-          )}
-
-          {past.length > 0 && (
-            <div>
-              <button
-                type="button"
-                onClick={() => setShowPast((v) => !v)}
-                className="px-1 py-2 text-sm text-muted-foreground hover:text-foreground"
-              >
-                {showPast ? t.hidePast : t.showPast} · {past.length}
-              </button>
-              {showPast && (
-                <ul className="space-y-2">
-                  {past.map((e) => (
-                    <EventRow key={e.event.id} item={e} mine={filterMine} t={t} />
-                  ))}
-                </ul>
-              )}
-            </div>
           )}
         </>
       )}
     </div>
     </PullToRefresh>
+  );
+}
+
+/**
+ * Event list in groups with headings — Live now · Next events · Past events
+ * (past folded behind a toggle when `collapsePast`). Shared by the monitor
+ * home and team search.
+ */
+export function EventGroups({
+  events,
+  row,
+  t,
+  collapsePast = false,
+}: {
+  events: SchoolEventItem[];
+  row: (e: SchoolEventItem) => React.ReactNode;
+  t: MonitorText;
+  collapsePast?: boolean;
+}) {
+  const [showPast, setShowPast] = useState(!collapsePast);
+  const groups = [
+    { key: "live", label: t.liveNow, list: events.filter((e) => e.timing === "live") },
+    { key: "next", label: t.nextEvents, list: events.filter((e) => e.timing === "upcoming") },
+    { key: "past", label: t.pastEventsTitle, list: events.filter((e) => e.timing === "past") },
+  ].filter((g) => g.list.length);
+  return (
+    <div className="space-y-3">
+      {groups.map((g) => (
+        <section key={g.key} className="space-y-1.5">
+          {g.key === "past" && collapsePast ? (
+            <button
+              type="button"
+              onClick={() => setShowPast((v) => !v)}
+              className="text-sm font-semibold text-muted-foreground hover:text-foreground"
+            >
+              {g.label} · {g.list.length} {showPast ? "▴" : "▾"}
+            </button>
+          ) : (
+            <h3 className="text-sm font-semibold text-muted-foreground">{g.label}</h3>
+          )}
+          {(g.key !== "past" || showPast) && <ul className="space-y-2">{g.list.map(row)}</ul>}
+        </section>
+      ))}
+    </div>
   );
 }
 

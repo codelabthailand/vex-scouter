@@ -84,7 +84,7 @@ type EventMatches =
         driverAttempts: number;
         programmingAttempts: number;
       } | null;
-      queue: { matchId: number; ahead: number; eta: string | null } | null;
+      queue: { matchId: number; ahead: number; eta: string | null; nowLabel: string | null } | null;
     }
   | { error: string };
 

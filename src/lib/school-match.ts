@@ -164,7 +164,13 @@ export function divisionDelay(divisionMatches: Match[]): number | null {
     : null;
 }
 
-export type Queue = { ahead: number; eta: string | null; delayMin: number | null };
+export type Queue = {
+  ahead: number;
+  eta: string | null;
+  delayMin: number | null;
+  /** The match the field is on now (last started in the division), e.g. "Q40". */
+  nowLabel: string | null;
+};
 
 /**
  * THE queue/ETA rule (monitor cards + team dialog): matches still to start
@@ -180,6 +186,10 @@ export function queueFor(allMatches: Match[], next: Match): Queue {
     if (i < idx && m.started) cur = i;
   });
   const ahead = idx < 0 ? 0 : div.slice(cur + 1, idx).filter((m) => !matchStarted(m)).length;
+  const onField = div
+    .filter((m) => m.started)
+    .sort((a, b) => new Date(a.started!).getTime() - new Date(b.started!).getTime())
+    .at(-1);
   const delayMin = divisionDelay(div);
   // Today's running delay only carries to matches later the same day — a
   // match tomorrow starts on its own schedule.
@@ -190,7 +200,7 @@ export function queueFor(allMatches: Match[], next: Match): Queue {
         new Date(next.scheduled).getTime() + (sameDay ? Math.max(0, delayMin ?? 0) : 0) * 60_000,
       ).toISOString()
     : null;
-  return { ahead, eta, delayMin };
+  return { ahead, eta, delayMin, nowLabel: onField ? matchLabel(onField) : null };
 }
 
 

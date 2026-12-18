@@ -195,7 +195,7 @@ function FavoriteRow({
             <span className="min-w-0 flex-1 truncate">{current.event.name}</span>
           </span>
           {/* Today: the next match, so it isn't missed. */}
-          {next && x && <NextFacts match={next} queue={x.ahead != null ? { ahead: x.ahead, eta: x.eta } : null} now={now} t={t} />}
+          {next && x && <NextFacts match={next} queue={x.ahead != null ? { ahead: x.ahead, eta: x.eta, nowLabel: x.nowLabel } : null} now={now} t={t} />}
         </Link>
       )}
 

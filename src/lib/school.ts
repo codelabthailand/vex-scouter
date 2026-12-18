@@ -87,6 +87,8 @@ export type TeamAtEvent = {
   ahead: number | null;
   /** Next match's scheduled time pushed by the division delay. */
   eta: string | null;
+  /** Match the field is on now in that division ("Q40"). */
+  nowLabel: string | null;
   /** Best skills runs at this event (null = none yet). */
   skills: EventSkills | null;
 };

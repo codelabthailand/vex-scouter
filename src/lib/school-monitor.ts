@@ -261,6 +261,7 @@ export function getSchoolEvent(
       const q = next ? queueFor(matches, next) : null;
       const ahead = q?.ahead ?? null;
       const eta = q?.eta ?? null;
+      const nowLabel = q?.nowLabel ?? null;
       const r = rankings.find((x) => x.team.id === team.id);
       return {
         team,
@@ -277,6 +278,7 @@ export function getSchoolEvent(
         matches: mine,
         ahead,
         eta,
+        nowLabel,
         skills: summarizeSkills(skills.filter((k) => k.team.id === team.id)),
       };
     });
