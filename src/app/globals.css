@@ -139,3 +139,21 @@
     color: var(--foreground);
   }
 }
+
+/* Coach monitor — shared classes (TeamChip / monitor cards).
+   Tailwind v4: custom classes are @utility (an @layer components block is dropped). */
+
+/* Event rank "#12" inside a team chip. */
+@utility rank-badge {
+  @apply shrink-0 rounded bg-black/25 px-1 font-mono text-[11px] font-semibold leading-tight;
+}
+
+/* Something happening now: next match, live event. */
+@utility state-active {
+  @apply border-primary bg-primary/15;
+}
+
+/* Already played / finished: greyed out. */
+@utility state-past {
+  @apply border-border bg-muted/30 opacity-70 grayscale;
+}

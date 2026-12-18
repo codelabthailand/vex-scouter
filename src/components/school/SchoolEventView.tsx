@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Clock, MapPin, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -9,7 +9,6 @@ import { ErrorAlert } from "@/components/ui/error-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
 import { cn } from "@/lib/utils";
-import { leagueFromProgram } from "@/lib/league";
 import { otherAlliance, toAlliance } from "@/lib/alliance";
 import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
@@ -30,6 +29,9 @@ import { LiveDot, ProgramLogo } from "./parts";
 const REFRESH_MS = 30_000;
 
 type Names = SchoolEventDetail["teamNames"];
+
+/** Program + season of the open event, so every TeamChip can open team stats. */
+const EventCtx = createContext<{ program?: string; seasonId?: number }>({});
 
 const refOf = (names: Names, id: number): TeamRef => names[String(id)] ?? { number: `#${id}` };
 
@@ -125,7 +127,7 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
       {!data && !error && <LoadingState size="md" label={t.loadingEvent} />}
 
       {data && (
-        <>
+        <EventCtx.Provider value={{ program: data.program, seasonId: data.seasonId }}>
           {/* Phone: logo on top, text full width below. */}
           <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-start">
             <ProgramLogo program={data.program} className="h-9 shrink-0 self-start" />
@@ -133,7 +135,7 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
               <h1 className="text-base font-semibold leading-snug">{data.event.name}</h1>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
                 {live && (
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-alliance-red">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
                     <LiveDot /> {t.live}
                   </span>
                 )}
@@ -166,7 +168,7 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
           ) : (
             <EmptyState title={t.noOurTeams} />
           )}
-        </>
+        </EventCtx.Provider>
       )}
     </div>
   );
@@ -188,8 +190,6 @@ function TeamCard({
   const last = [...matches].reverse().find(matchStarted) ?? null;
   const played = matches.filter(matchStarted).length;
   const isIQ = team.program === "VIQRC";
-  const league = leagueFromProgram(team.program);
-  const teamHref = league ? `/${league}?team=${team.number}&season=${data.seasonId}` : null;
   const self: TeamRef = {
     number: team.number,
     name: team.teamName,
@@ -200,13 +200,7 @@ function TeamCard({
   return (
     <article className="flex flex-col rounded-lg border border-border bg-card">
       <header className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
-        {teamHref ? (
-          <Link href={teamHref} className="min-w-0 hover:opacity-80">
-            <TeamChip team={self} className="text-base" highlight />
-          </Link>
-        ) : (
-          <TeamChip team={self} highlight />
-        )}
+        <TeamChip team={self} className="text-base" highlight program={team.program} seasonId={data.seasonId} />
       </header>
 
       <div className="grid gap-2 p-3 md:grid-cols-2">
@@ -268,7 +262,7 @@ function NextBlock({
     <div
       className={cn(
         "rounded-md border px-3 py-2",
-        ahead === 0 ? "border-alliance-red/60 bg-alliance-red/10" : "border-brand-orange/50 bg-brand-orange-soft",
+        "state-active",
       )}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -281,7 +275,7 @@ function NextBlock({
         )}
         <span className="ml-auto">
           {ahead == null ? null : ahead === 0 ? (
-            <span className="rounded bg-alliance-red px-1.5 py-0.5 text-xs font-bold text-white">{t.upNext}</span>
+            <span className="rounded bg-primary px-1.5 py-0.5 text-xs font-bold text-primary-foreground">{t.upNext}</span>
           ) : (
             <span className="text-sm font-semibold">{t.matchesAhead(ahead)}</span>
           )}
@@ -297,7 +291,7 @@ function NextBlock({
         ) : (
           <span className="font-semibold">{fmtTime(match.scheduled, t.locale)}</span>
         )}
-        {until && <span className="text-brand-orange">{until}</span>}
+        {until && <span className="font-semibold text-primary">{until}</span>}
       </div>
       <Teams match={match} teamId={x.team.id} names={names} t={t} />
     </div>
@@ -347,7 +341,7 @@ function LastBlock({
   t: MonitorText;
 }) {
   return (
-    <div className="rounded-md border border-border bg-muted/30 px-3 py-2">
+    <div className="state-past rounded-md border px-3 py-2">
       <div className="flex items-center gap-x-3">
         <span className="text-xs font-semibold text-muted-foreground">{t.last}</span>
         <span className="font-mono text-base font-bold">{matchLabel(match)}</span>
@@ -362,12 +356,13 @@ function LastBlock({
 
 /** IQ: partner. V5: our side (with) + the other side (vs), alliance-coloured. */
 function Teams({ match, teamId, names, t }: { match: Match; teamId: number; names: Names; t: MonitorText }) {
+  const { program, seasonId } = useContext(EventCtx);
   const side = sideOf(match, teamId);
   if (isCoop(match)) {
     return (
       <Line label={t.partner}>
         {side.partners.length ? (
-          side.partners.map((id) => <TeamChip key={id} team={refOf(names, id)} />)
+          side.partners.map((id) => <TeamChip key={id} team={refOf(names, id)} program={program} seasonId={seasonId} />)
         ) : (
           <span className="text-xs text-muted-foreground">—</span>
         )}
@@ -379,12 +374,12 @@ function Teams({ match, teamId, names, t }: { match: Match; teamId: number; name
     <>
       <Line label={t.with}>
         {side.partners.map((id) => (
-          <TeamChip key={id} team={refOf(names, id)} alliance={ours} />
+          <TeamChip key={id} team={refOf(names, id)} program={program} seasonId={seasonId} alliance={ours} />
         ))}
       </Line>
       <Line label={t.vs}>
         {side.opponents.map((id) => (
-          <TeamChip key={id} team={refOf(names, id)} alliance={otherAlliance(ours)} />
+          <TeamChip key={id} team={refOf(names, id)} program={program} seasonId={seasonId} alliance={otherAlliance(ours)} />
         ))}
       </Line>
     </>
@@ -403,6 +398,7 @@ function Line({ label, children }: { label: string; children: React.ReactNode })
 
 /** Full match list for one team ("My team" mode). */
 function Schedule({ x, names, t }: { x: TeamAtEvent; names: Names; t: MonitorText }) {
+  const { program, seasonId } = useContext(EventCtx);
   if (!x.matches.length) return null;
   const nextId = x.matches.find((m) => !matchStarted(m))?.id;
   return (
@@ -420,7 +416,8 @@ function Schedule({ x, names, t }: { x: TeamAtEvent; names: Names; t: MonitorTex
               key={m.id}
               className={cn(
                 "flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm",
-                m.id === nextId && "bg-brand-orange-soft",
+                m.id === nextId && "state-active",
+                matchStarted(m) && "opacity-60 grayscale",
               )}
             >
               <span className="w-14 font-mono font-bold">{matchLabel(m)}</span>
@@ -428,11 +425,11 @@ function Schedule({ x, names, t }: { x: TeamAtEvent; names: Names; t: MonitorTex
               <span className="w-20 truncate text-muted-foreground">{m.field ?? ""}</span>
               <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
                 {side.partners.map((id) => (
-                  <TeamChip key={id} team={refOf(names, id)} alliance={coop ? "none" : ours} />
+                  <TeamChip key={id} team={refOf(names, id)} program={program} seasonId={seasonId} alliance={coop ? "none" : ours} />
                 ))}
                 {!coop && <span className="text-xs text-muted-foreground">{t.vs}</span>}
                 {side.opponents.map((id) => (
-                  <TeamChip key={id} team={refOf(names, id)} alliance={otherAlliance(ours)} />
+                  <TeamChip key={id} team={refOf(names, id)} program={program} seasonId={seasonId} alliance={otherAlliance(ours)} />
                 ))}
               </span>
               <span className="text-right">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Thai, JetBrains_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { TeamStatsProvider } from "@/components/TeamStats";
 import "./globals.css";
 
 // CodeLab's Thai font (same as codelab-school-supa).
@@ -44,7 +45,9 @@ export default function RootLayout({
       className={`dark ${plexThai.variable} ${jetbrains.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground">
-        <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
+        <TooltipProvider delayDuration={150}>
+          <TeamStatsProvider>{children}</TeamStatsProvider>
+        </TooltipProvider>
       </body>
     </html>
   );

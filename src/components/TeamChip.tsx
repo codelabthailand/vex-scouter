@@ -1,4 +1,7 @@
+"use client";
+
 import { cn } from "@/lib/utils";
+import { useOpenTeamStats } from "@/components/TeamStats";
 import { Flag } from "@/components/Flag";
 import { ALLIANCE_CHIP, ALLIANCE_CHIP_SUB, type Alliance } from "@/lib/alliance";
 
@@ -18,20 +21,39 @@ export function TeamChip({
   team,
   alliance = "none",
   highlight = false,
+  program,
+  seasonId,
   className,
 }: {
   team: TeamRef;
+  /** Give the program (VIQRC/V5RC) to make the chip open the team's stats. */
+  program?: string;
+  seasonId?: number | null;
   alliance?: Alliance;
   /** Our own team — bold outline so it stands out in a row. */
   highlight?: boolean;
   className?: string;
 }) {
+  const openTeam = useOpenTeamStats();
+  const clickable = !!(openTeam && program && !team.number.startsWith("#"));
+  const Tag = clickable ? "button" : "span";
   return (
-    <span
+    <Tag
+      {...(clickable
+        ? {
+            type: "button" as const,
+            onClick: (e: React.MouseEvent) => {
+              e.preventDefault();
+              e.stopPropagation();
+              openTeam!({ number: team.number, program: program!, seasonId });
+            },
+          }
+        : {})}
       className={cn(
-        "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border px-2 py-1",
+        "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border px-2 py-1 text-left",
         ALLIANCE_CHIP[alliance],
         highlight && "ring-2 ring-primary/60",
+        clickable && "cursor-pointer transition-[filter] hover:brightness-110 hover:underline",
         className,
       )}
     >
@@ -39,10 +61,10 @@ export function TeamChip({
       <span className="shrink-0 font-mono text-sm font-semibold">{team.number}</span>
       {team.name && <span className={cn("min-w-0 truncate text-xs", ALLIANCE_CHIP_SUB[alliance])}>{team.name}</span>}
       {team.rank != null && (
-        <span className="shrink-0 rounded bg-black/25 px-1 font-mono text-[11px] font-semibold">
+        <span className="rank-badge">
           #{team.rank}
         </span>
       )}
-    </span>
+    </Tag>
   );
 }

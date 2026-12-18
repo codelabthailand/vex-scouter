@@ -57,7 +57,7 @@ type EventSummary = {
   awards: Award[];
 };
 
-type ProfileData = {
+export type ProfileData = {
   team: Team;
   season: { id: number; name: string };
   totalAwards: number;
@@ -234,7 +234,7 @@ export function TeamProfileView() {
   );
 }
 
-function ProfileResult({ data }: { data: ProfileData }) {
+export function ProfileResult({ data }: { data: ProfileData }) {
   const { team, events } = data;
   const loc = [
     team.location?.city,

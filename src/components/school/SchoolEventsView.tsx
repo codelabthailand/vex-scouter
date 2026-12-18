@@ -228,13 +228,13 @@ function EventRow({ item, team, t }: { item: SchoolEventItem; team: string | nul
         href={team ? `/school/${event.id}?team=${team}` : `/school/${event.id}`}
         className={cn(
           "flex items-center gap-3 rounded-lg border bg-card px-4 py-3 transition-colors hover:bg-muted/40",
-          timing === "live" ? "border-2 border-alliance-red bg-alliance-red/15 hover:bg-alliance-red/25" : "border-border",
-          timing === "past" && "opacity-70",
+          timing === "live" ? "state-active border-2 hover:bg-primary/25" : "border-border",
+          timing === "past" && "state-past",
         )}
       >
         <div className="w-24 shrink-0">
           {timing === "live" ? (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-alliance-red px-2 py-1 text-sm font-semibold text-white">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2 py-1 text-sm font-semibold text-primary-foreground">
               <LiveDot /> {t.live}
             </span>
           ) : (
