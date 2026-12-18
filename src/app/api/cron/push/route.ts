@@ -3,7 +3,7 @@ import { runPushCron } from "@/lib/push/cron";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/push/cron?secret=CRON_SECRET — call every minute (cron-job.org). */
+/** GET /api/cron/push?secret=CRON_SECRET — call every minute (cron-job.org), same path style as the CodeLab app crons. */
 export async function GET(req: Request) {
   if (new URL(req.url).searchParams.get("secret") !== process.env.CRON_SECRET) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
