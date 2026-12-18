@@ -92,10 +92,10 @@ export function TeamChip({
       {variant !== "compact" && (
         <Flag
           country={team.country}
-          className={cn(alliance !== "none" && "ring-1 ring-white", lg && "h-4 w-6")}
+          className={cn(alliance !== "none" && "ring-1 ring-white", lg && "h-3.5 w-5")}
         />
       )}
-      <span className={cn("shrink-0 font-mono font-semibold", lg ? "text-xl" : "text-sm")}>{team.number}</span>
+      <span className={cn("shrink-0 font-mono font-semibold", lg ? "text-lg" : "text-sm")}>{team.number}</span>
       {variant !== "compact" && team.name && (
         <span className={cn("min-w-0 truncate", lg ? "text-base" : "text-xs", ALLIANCE_CHIP_SUB[alliance])}>
           {maxName ? shortText(team.name, maxName) : team.name}

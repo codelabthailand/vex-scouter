@@ -15,7 +15,7 @@ import { FilterPills } from "@/components/ui/filter-pills";
 import { Switch } from "@/components/ui/switch";
 import { excellenceRows, type Gate } from "@/lib/excellence";
 import { Input } from "@/components/ui/input";
-import { ROUNDS, SKILLS_QUOTA, fmtRecord, fmtRelDay, isElim, rankColClass, roundStage, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
+import { ROUNDS, SKILLS_QUOTA, fmtRecord, fmtRelDay, isElim, roundStage, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
 import { SkillsQuota, isScored, refOf } from "./match-parts";
 
 /*
@@ -230,7 +230,7 @@ function PodiumCard({
   valueLabel,
   details,
 }: {
-  place: number;
+  place: number | null;
   id: number;
   ctx: ChipCtx;
   ours: boolean;
@@ -242,10 +242,13 @@ function PodiumCard({
   return (
     <li
       data-our-row={ours ? "" : undefined}
-      className={cn("rounded-lg border p-3", ours ? "state-active" : `podium-${Math.min(place, 3)}`)}
+      className={cn(
+        "rounded-lg border p-3",
+        ours ? "state-active" : place != null && place <= 3 ? `podium-${place}` : "border-border",
+      )}
     >
       <div className="flex items-center gap-3">
-        <span className={cn("podium-place", PLACE_TONE[Math.min(place, 3) - 1])}>{place}</span>
+        <span className={cn("podium-place", place != null && PLACE_TONE[place - 1])}>{place ?? "—"}</span>
         <span className="min-w-0 flex-1">
           <ScopedChip id={id} ctx={ctx} bare />
           {org && <span className="mt-1 block truncate px-1 text-xs text-muted-foreground">{org}</span>}
@@ -288,12 +291,10 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
           metric === "dpr" ? (a.dpr ?? 1e9) - (b.dpr ?? 1e9) : (b[metric] ?? -1e9) - (a[metric] ?? -1e9),
         );
   const hasPower = inDiv.some((r) => r.opr != null);
-  const rankCol = rankColClass(Math.max(0, ...rows.map((r) => r.rank)));
   const ctx = { data };
   const search = useTeamSearch(data);
-  // Not searching: the top 3 (of the current sort) become big cards, the rest stay compact rows.
-  const podium = search.searching ? [] : rows.slice(0, 3);
-  const listed = search.searching ? rows.filter((r) => search.hit(r.teamId)) : rows.slice(3);
+  // Every team is a card (owner: no compact rows); medal tint on the top 3.
+  const shown = search.searching ? rows.filter((r) => search.hit(r.teamId)) : rows;
   const record = (r: (typeof rows)[number]) => fmtRecord({ w: r.wins, l: r.losses, t: r.ties });
   if (!data.rankings.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noRankings}</div>;
   return (
@@ -306,100 +307,40 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
         )}
       </div>
       <Input value={search.q} onChange={(e) => search.setQ(e.target.value)} placeholder={t.searchTeams} />
-      {podium.length > 0 && (
-        <ul className="space-y-2">
-          {podium.map((r, i) => (
-            <PodiumCard
-              key={`${r.divisionId}:${r.teamId}`}
-              place={metric === "rank" ? r.rank : i + 1}
-              id={r.teamId}
-              ctx={ctx}
-              ours={ourIds.has(r.teamId)}
-              org={search.orgOf(r.teamId)}
-              value={
-                metric !== "rank"
-                  ? (r[metric]?.toFixed(1) ?? "—")
-                  : coop
-                    ? (r.avgPoints?.toFixed(1) ?? "—")
-                    : record(r)
-              }
-              valueLabel={metric !== "rank" ? metric.toUpperCase() : coop ? t.podiumAvg : t.podiumRecord}
-              details={
-                <>
-                  {metric !== "rank" && !coop && <Stat k={t.podiumRecord} v={record(r)} />}
-                  {!coop && (
-                    <>
-                      <Stat k="WP" v={r.wp ?? "—"} />
-                      <Stat k="AP" v={r.ap ?? "—"} />
-                      <Stat k="SP" v={r.sp ?? "—"} />
-                    </>
-                  )}
-                  <Stat k={t.played} v={`${r.played}/${r.total}`} />
-                </>
-              }
-            />
-          ))}
-        </ul>
-      )}
-      {search.searching && !listed.length && (
+      {search.searching && !shown.length && (
         <div className="py-6 text-center text-sm text-muted-foreground">{t.noMatchFound}</div>
       )}
-      <ul className="space-y-1">
-        {listed.map((r) => (
-          <li
+      <ul className="space-y-2">
+        {shown.map((r) => (
+          <PodiumCard
             key={`${r.divisionId}:${r.teamId}`}
-            data-our-row={ourIds.has(r.teamId) ? "" : undefined}
-            className={cn(
-              "flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border px-1.5 py-1.5 text-sm",
-              ourIds.has(r.teamId) ? "state-active" : "border-transparent",
-            )}
-          >
-            <span className={cn("fact shrink-0 text-right", rankCol)}>{r.rank}</span>
-            <span className="min-w-0 flex-1">
-              <ScopedChip id={r.teamId} ctx={ctx} bare />
-            </span>
-            {/* Same two-line cell as Skills: value on top, matches played below. */}
-            <span className="shrink-0 text-right">
-              <span className="fact block">
-                {metric !== "rank"
-                  ? (r[metric]?.toFixed(1) ?? "—")
-                  : coop
-                    ? r.avgPoints != null
-                      ? r.avgPoints.toFixed(1)
-                      : "—"
-                    : fmtRecord({ w: r.wins, l: r.losses, t: r.ties })}
-              </span>
-              <span className="block text-[11px] text-muted-foreground">
-                {metric !== "rank" && !coop ? (
-                  <span className="font-mono tabular-nums">{fmtRecord({ w: r.wins, l: r.losses, t: r.ties })}</span>
-                ) : (
+            place={metric === "rank" ? r.rank : rows.indexOf(r) + 1}
+            id={r.teamId}
+            ctx={ctx}
+            ours={ourIds.has(r.teamId)}
+            org={search.orgOf(r.teamId)}
+            value={
+              metric !== "rank"
+                ? (r[metric]?.toFixed(1) ?? "—")
+                : coop
+                  ? (r.avgPoints?.toFixed(1) ?? "—")
+                  : record(r)
+            }
+            valueLabel={metric !== "rank" ? metric.toUpperCase() : coop ? t.podiumAvg : t.podiumRecord}
+            details={
+              <>
+                {metric !== "rank" && !coop && <Stat k={t.podiumRecord} v={record(r)} />}
+                {!coop && (
                   <>
-                    {t.played} <span className="font-mono tabular-nums">{r.played}/{r.total}</span>
+                    <Stat k="WP" v={r.wp ?? "—"} />
+                    <Stat k="AP" v={r.ap ?? "—"} />
+                    <Stat k="SP" v={r.sp ?? "—"} />
                   </>
                 )}
-              </span>
-            </span>
-            {/* Our rows (V5): the tie-breakers behind the rank — WP, then AP, then SP. */}
-            {!coop && ourIds.has(r.teamId) && (
-              <span className="basis-full text-[11px] text-muted-foreground">
-                <span className={cn("inline-block", rankCol)} />
-                <span className="ml-2">
-                  {(
-                    [
-                      ["WP", r.wp],
-                      ["AP", r.ap],
-                      ["SP", r.sp],
-                    ] as const
-                  ).map(([k, v], i) => (
-                    <span key={k}>
-                      {i > 0 && " · "}
-                      {k} <span className="font-mono tabular-nums text-foreground">{v ?? "—"}</span>
-                    </span>
-                  ))}
-                </span>
-              </span>
-            )}
-          </li>
+                <Stat k={t.played} v={`${r.played}/${r.total}`} />
+              </>
+            }
+          />
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">
@@ -436,77 +377,41 @@ export function SkillsTable({ data, ourIds, t }: { data: SchoolEventDetail; ourI
   ];
   const search = useTeamSearch(data);
   if (!rows.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noSkills}</div>;
-  const rankCol = rankColClass(Math.max(0, ...rows.map((r) => r.rank ?? 0)));
   const ran = data.skillsTable.filter((r) => r.total != null);
   const avg = ran.length ? ran.reduce((n, r) => n + (r.total ?? 0), 0) / ran.length : null;
   const allTeams = Math.max(data.roster?.length ?? 0, ran.length);
-  const podium = search.searching ? [] : rows.slice(0, 3).filter((r) => r.total != null);
-  const shown = search.searching ? rows.filter((r) => search.hit(r.teamId)) : rows.slice(podium.length);
+  // Every team is a card (owner: no compact rows); medal tint on the top 3.
+  const shown = search.searching ? rows.filter((r) => search.hit(r.teamId)) : rows;
   const runs = (score: number | null, n: number) => `${score ?? "—"} (${n}/${SKILLS_QUOTA})`;
   return (
     <div className="space-y-2">
       <p className="text-sm text-muted-foreground">{t.skillsSummary(ran.length, allTeams, avg)}</p>
       <Input value={search.q} onChange={(e) => search.setQ(e.target.value)} placeholder={t.searchTeams} />
-      {podium.length > 0 && (
-        <ul className="space-y-2">
-          {podium.map((r, i) => (
-            <PodiumCard
-              key={r.teamId}
-              place={r.rank ?? i + 1}
-              id={r.teamId}
-              ctx={ctx}
-              ours={ourIds.has(r.teamId)}
-              org={search.orgOf(r.teamId)}
-              value={r.total}
-              valueLabel={t.podiumTotal}
-              details={
+      {search.searching && !shown.length && (
+        <div className="py-6 text-center text-sm text-muted-foreground">{t.noMatchFound}</div>
+      )}
+      <ul className="space-y-2">
+        {shown.map((r) => (
+          <PodiumCard
+            key={r.teamId}
+            place={r.rank}
+            id={r.teamId}
+            ctx={ctx}
+            ours={ourIds.has(r.teamId)}
+            org={search.orgOf(r.teamId)}
+            value={r.total ?? "—"}
+            valueLabel={r.total == null ? t.skillsNotYet : t.podiumTotal}
+            details={
+              r.total == null ? undefined : (
                 <>
                   <Stat k={t.podiumAuto} v={runs(r.programming, r.programmingAttempts)} />
                   <Stat k={t.podiumDriver} v={runs(r.driver, r.driverAttempts)} />
                 </>
-              }
-            />
-          ))}
-        </ul>
-      )}
-      {search.searching && !shown.length && (
-        <div className="py-6 text-center text-sm text-muted-foreground">{t.noMatchFound}</div>
-      )}
-      <ul className="space-y-1">
-        {shown.map((r) => (
-          <li
-            key={r.teamId}
-            data-our-row={ourIds.has(r.teamId) ? "" : undefined}
-            className={cn(
-              "flex items-center gap-2 rounded-md border px-1.5 py-1.5 text-sm",
-              ourIds.has(r.teamId) ? "state-active" : "border-transparent",
-            )}
-          >
-            <span className={cn("fact shrink-0 text-right", rankCol)}>{r.rank ?? "—"}</span>
-            <span className="min-w-0 flex-1">
-              <ScopedChip id={r.teamId} ctx={ctx} bare />
-            </span>
-            <span className="shrink-0 text-right">
-              {r.total == null ? (
-                <span className="block text-sm text-muted-foreground">{t.skillsNotYet}</span>
-              ) : (
-                <>
-                  <span className="fact block">{r.total}</span>
-                  <span className="block text-[11px] text-muted-foreground">
-                    <SkillsQuota
-                      d={r.driverAttempts}
-                      p={r.programmingAttempts}
-                      driver={r.driver}
-                      programming={r.programming}
-                    />
-                  </span>
-                </>
-              )}
-            </span>
-          </li>
+              )
+            }
+          />
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{t.skillsHint}</p>
       <FindOursButton label={t.findOurs} deps={search.q} />
     </div>
   );

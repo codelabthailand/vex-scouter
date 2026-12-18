@@ -204,10 +204,10 @@
 }
 /* Big place number and big value inside a podium card. */
 @utility podium-place {
-  @apply w-7 shrink-0 text-center font-mono text-2xl font-bold tabular-nums leading-none;
+  @apply min-w-7 shrink-0 text-center font-mono text-2xl font-bold tabular-nums leading-none;
 }
 @utility podium-value {
-  @apply block font-mono text-2xl font-bold tabular-nums leading-tight;
+  @apply block font-mono text-3xl font-bold tabular-nums leading-tight;
 }
 
 /* Timeline states — colours come from the theme tokens above
