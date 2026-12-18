@@ -13,6 +13,7 @@ import type { ProgramCode } from "@/lib/robotevents/programs";
 import { SCHOOL_PROGRAMS, type SchoolEventItem } from "@/lib/school";
 import { fmtRange, readLocal, writeLocal } from "@/lib/school-match";
 import { useFavoriteEvents } from "@/lib/favorites";
+import { Flag } from "@/components/Flag";
 import { LiveDot, ProgramTabs } from "./parts";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { useSwipe } from "@/hooks/useSwipe";
@@ -196,7 +197,10 @@ export function EventRow({
             <span className={cn(timing !== "live" && "font-semibold text-foreground")}>
               {fmtRange(event.start, event.end, t.locale)}
             </span>
-            <span className="truncate">{[event.city, event.country].filter(Boolean).join(", ")}</span>
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <Flag country={event.country} />
+              <span className="truncate">{[event.city, event.country].filter(Boolean).join(", ")}</span>
+            </span>
           </div>
           <div className="line-clamp-2 text-sm font-medium leading-snug">{event.name}</div>
           <div className="flex flex-wrap gap-1">

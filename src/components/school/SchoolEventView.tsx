@@ -21,6 +21,7 @@ import { LiveDot, ProgramLogo } from "./parts";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { RankTable, SkillsTable, TimeView } from "./event-tabs";
 import { AppHeader } from "@/components/AppHeader";
+import { Flag } from "@/components/Flag";
 import { ChevronRight } from "lucide-react";
 import { teamScreenHref } from "@/components/TeamStats";
 import { cn } from "@/lib/utils";
@@ -131,7 +132,13 @@ export function SchoolEventView({
                 </span>
               )}
               {fmtRange(data.event.start, data.event.end, t.locale)}
-              {data.event.city && ` · ${data.event.city}`}
+              {(data.event.city || data.event.country) && (
+                <>
+                  {" · "}
+                  <Flag country={data.event.country} className="h-3 w-[1.125rem]" />
+                  {data.event.city && ` ${data.event.city}`}
+                </>
+              )}
             </span>
           )
         }
