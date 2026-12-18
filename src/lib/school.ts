@@ -8,7 +8,7 @@ import type { Match } from "@/lib/robotevents/schemas";
 export const SCHOOL_NAME = "CodeLab";
 
 export const SCHOOL_PREFIXES: { program: ProgramCode; prefixes: string[] }[] = [
-  { program: "VIQRC", prefixes: ["2999", "3888"] },
+  { program: "VIQRC", prefixes: ["2999", "3883"] }, // 3883 = Codelab MT branch,
   { program: "V5RC", prefixes: ["2989"] },
 ];
 
