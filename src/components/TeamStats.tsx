@@ -100,11 +100,22 @@ export function clearTeamStatsCache(t: TeamStatsTarget) {
 }
 
 /** The team's own ref (flag, name, rank, W/L/T) from the event roster. */
+/** Cached snapshot per team, fresh data on top — a fresh null never erases a value. */
+export function mergeRefs(
+  cached?: Record<string, TeamRef>,
+  fresh?: Record<string, TeamRef>,
+): Record<string, TeamRef> {
+  const out: Record<string, TeamRef> = { ...(cached ?? {}) };
+  for (const [id, ref] of Object.entries(fresh ?? {})) {
+    const set = Object.fromEntries(Object.entries(ref).filter(([, v]) => v != null));
+    out[id] = { ...out[id], ...set } as TeamRef;
+  }
+  return out;
+}
+
 export function selfRef(target: TeamStatsTarget, extra?: Record<string, TeamRef>): TeamRef {
-  // Cached event snapshot first, fresh roster on top (its nulls never erase a value).
-  const pick = (m?: Record<string, TeamRef>) => Object.values(m ?? {}).find((n) => n.number === target.number);
-  const fresh = Object.fromEntries(Object.entries(pick(extra) ?? {}).filter(([, v]) => v != null));
-  return { ...pick(target.names), ...fresh, number: target.number };
+  const all = mergeRefs(target.names, extra);
+  return { ...Object.values(all).find((n) => n.number === target.number), number: target.number };
 }
 
 /** Tabs "This event" / "Season" + their content. Shared by dialog and screen. */
@@ -162,10 +173,7 @@ export function TeamStatsBody({
 
   const profile = profiles[pKey] ?? profileCache.get(pKey);
   const ev = eKey ? (events[eKey] ?? eventCache.get(eKey)) : undefined;
-  const roster: Record<string, TeamRef> = {
-    ...(ev && !("error" in ev) ? ev.teamInfo : {}),
-    ...(target.names ?? {}),
-  };
+  const roster = mergeRefs(target.names, ev && !("error" in ev) ? ev.teamInfo : undefined);
 
   return (
     <div className="min-w-0 space-y-3">

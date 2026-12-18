@@ -72,15 +72,16 @@ export async function GET(
     for (const t of eventTeams) {
       teamInfo[String(t.id)] = { number: t.number, name: t.team_name ?? null, country: t.location?.country ?? null };
     }
-    // This team's rank (+ V5 W/L/T) in its division — the single-team header
-    // needs it even when the event screen was never opened on this device.
+    // Rank (+ V5 W/L/T) of every team in this team's division — the header
+    // and match chips need it even when the event screen was never opened.
     const divisionId = matches.find((m) => m.division?.id)?.division?.id;
-    if (divisionId && teamInfo[String(teamId)]) {
+    if (divisionId) {
       const rankings = await getDivisionRankings(eventId, divisionId, age.rankings).catch(() => []);
-      const r = rankings.find((x) => x.team.id === teamId);
-      if (r) {
-        teamInfo[String(teamId)].rank = r.rank;
-        if (programCode === "V5RC") teamInfo[String(teamId)].record = { w: r.wins ?? 0, l: r.losses ?? 0, t: r.ties ?? 0 };
+      for (const r of rankings) {
+        const ref = teamInfo[String(r.team.id)];
+        if (!ref) continue;
+        ref.rank = r.rank;
+        if (programCode === "V5RC") ref.record = { w: r.wins ?? 0, l: r.losses ?? 0, t: r.ties ?? 0 };
       }
     }
     const skills = summarizeSkills(eventSkills.filter((k) => k.team.id === teamId));
