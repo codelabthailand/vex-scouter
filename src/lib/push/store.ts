@@ -35,8 +35,10 @@ async function rest(path: string, init: RequestInit & { prefer?: string } = {}) 
       ...(init.prefer ? { Prefer: init.prefer } : {}),
     },
   });
-  if (!res.ok) throw new Error(`Supabase ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  return res.status === 204 ? null : res.json();
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${text.slice(0, 200)}`);
+  // return=minimal answers 201/204 with an empty body.
+  return text ? JSON.parse(text) : null;
 }
 
 export async function upsertSubscription(row: PushSubRow) {
@@ -65,5 +67,5 @@ export async function claimSend(endpoint: string, matchId: number, kind: "result
     prefer: "resolution=ignore-duplicates,return=representation",
     body: JSON.stringify({ endpoint, match_id: matchId, kind }),
   })) as unknown[];
-  return rows.length > 0;
+  return (rows ?? []).length > 0;
 }
