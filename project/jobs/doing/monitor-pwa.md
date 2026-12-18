@@ -12,7 +12,7 @@
 - [x] CRON_SECRET rotation — owner decided no (2026-12-18)
 - [x] Old SQLite pages + stale July edits + My Team tab deleted (owner chose delete; My Team = Favorites), deps @vercel/kv/better-sqlite3 removed, "/" → /monitor (f6235ad) — native selects went with them
 - [x] Single-team header rank + W/L/T from team-matches API; event cards one-line date/place + chips on one line; W/L above score and time under Q# on phones; side icons replace "คู่แข่ง" (f6235ad, next commit)
-- [ ] Push f6235ad + the played-row commit to codelabthailand/vex-scouter — owner decides when
+- [x] Pushed f6235ad..c1ebd76 2026-12-18 (prod build passed first; /monitor 200, /profile 404, team rank live). Also: card without inner boxes, score colours, ranking M x/y + WP·AP·SP on our rows, Favorites live switch, back = parent screen
 - [ ] รอคุณแอม: store finished match results in Supabase instead of re-querying RobotEvents? (owner idea 2026-12-18; Claude's answer in chat: Vercel Data Cache already shares past data — decide)
 
 ## Resume note
