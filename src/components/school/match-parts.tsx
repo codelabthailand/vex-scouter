@@ -104,8 +104,17 @@ export function Result({
       >
         {t[res]}
       </span>
+      {/* Our score in the result colour, theirs muted. */}
       <span className="fact">
-        {side.ourScore ?? 0}–{side.theirScore ?? 0}
+        <span
+          className={cn(
+            "font-bold",
+            res === "win" ? "text-result-win" : res === "loss" ? "text-result-loss" : "text-result-tie",
+          )}
+        >
+          {side.ourScore ?? 0}
+        </span>
+        <span className="text-muted-foreground">–{side.theirScore ?? 0}</span>
       </span>
     </span>
   );
@@ -241,7 +250,7 @@ export function NextFacts({
 }
 
 /** One-line played match: label · time · partner vs opponents (numbers only) · result. */
-function PlayedRow({ m, teamId, t }: { m: Match; teamId: number; t: MonitorText }) {
+export function PlayedRow({ m, teamId, t }: { m: Match; teamId: number; t: MonitorText }) {
   const side = sideOf(m, teamId);
   const coop = isCoop(m);
   const ours = toAlliance(side.ourColor);

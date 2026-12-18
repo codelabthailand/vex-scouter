@@ -7,12 +7,10 @@ import { ErrorAlert } from "@/components/ui/error-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
 import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
-import type { Match } from "@/lib/robotevents/schemas";
 import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
 import {
   fmtRange,
   fmtTime,
-  matchLabel,
   matchStarted,
   readLocal,
   writeLocal,
@@ -26,7 +24,7 @@ import { Flag } from "@/components/Flag";
 import { ChevronRight } from "lucide-react";
 import { teamScreenHref } from "@/components/TeamStats";
 import { cn } from "@/lib/utils";
-import { EventStats, MatchList, MatchScope, NextFacts, PlayedAt, Result, Teams } from "./match-parts";
+import { EventStats, MatchList, MatchScope, NextFacts, PlayedRow, Teams } from "./match-parts";
 
 const REFRESH_MS = 30_000;
 
@@ -268,64 +266,32 @@ function TeamCard({
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </Link>
 
-      <div className="space-y-2 p-3">
+      {/* No boxes inside the card (owner: card-in-card eats phone width):
+          next match sits on the card, latest = the compact played row. */}
+      <div className="space-y-3 px-3 py-2.5">
         {next ? (
-          <NextBlock match={next} x={x} now={now} t={t} />
+          <div>
+            <NextFacts
+              match={next}
+              queue={x.ahead != null ? { ahead: x.ahead, eta: x.eta, nowLabel: x.nowLabel } : null}
+              now={now}
+              t={t}
+            />
+            <Teams match={next} teamId={team.id} t={t} />
+          </div>
         ) : (
-          <div className="rounded-md bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-            {matches.length ? t.noMoreMatches : t.scheduleNotOut}
+          <div className="text-sm text-muted-foreground">{matches.length ? t.noMoreMatches : t.scheduleNotOut}</div>
+        )}
+        {last && (
+          <div className="space-y-1">
+            <div className="text-xs font-semibold text-muted-foreground">{t.last}</div>
+            <PlayedRow m={last} teamId={team.id} t={t} />
           </div>
         )}
-        {last && <LastBlock match={last} teamId={team.id} t={t} />}
       </div>
-
     </article>
   );
 }
-
-function NextBlock({
-  match,
-  x,
-  now,
-  t,
-}: {
-  match: Match;
-  x: TeamAtEvent;
-  now: number;
-  t: MonitorText;
-}) {
-  return (
-    <div className="state-active rounded-md border px-3 py-2">
-      <NextFacts match={match} queue={x.ahead != null ? { ahead: x.ahead, eta: x.eta, nowLabel: x.nowLabel } : null} now={now} t={t} />
-      <Teams match={match} teamId={x.team.id} t={t} />
-    </div>
-  );
-}
-
-function LastBlock({
-  match,
-  teamId,
-  t,
-}: {
-  match: Match;
-  teamId: number;
-  t: MonitorText;
-}) {
-  return (
-    <div className="state-past rounded-md border px-3 py-2">
-      <div className="flex items-center gap-x-3">
-        <span className="text-xs font-semibold text-muted-foreground">{t.last}</span>
-        <span className="fact">{matchLabel(match)}</span>
-        <PlayedAt match={match} t={t} />
-        <span className="ml-auto">
-          <Result match={match} teamId={teamId} t={t} />
-        </span>
-      </div>
-      <Teams match={match} teamId={teamId} t={t} />
-    </div>
-  );
-}
-
 
 /** Quick filter chips: All + each of our team numbers (horizontal scroll). */
 function QuickFilter({
