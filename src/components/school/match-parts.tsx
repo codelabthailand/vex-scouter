@@ -247,16 +247,29 @@ function PlayedRow({ m, teamId, t }: { m: Match; teamId: number; t: MonitorText 
   const ours = toAlliance(side.ourColor);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-      <span className="fact">{matchLabel(m)}</span>
-      <span className="text-muted-foreground">{fmtTime(m.started ?? m.scheduled, t.locale)}</span>
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-        {side.partners.map((id) => (
-          <ScopedChip key={id} id={id} alliance={coop ? "none" : ours} variant="compact" />
-        ))}
-        {!coop && side.opponents.length > 0 && <span className="text-xs text-muted-foreground">{t.vs}</span>}
-        {side.opponents.map((id) => (
-          <ScopedChip key={id} id={id} alliance={otherAlliance(ours)} variant="compact" />
-        ))}
+      {/* Phone: time under the match number so both alliances keep one line each. */}
+      <span className="flex shrink-0 flex-col sm:flex-row sm:items-center sm:gap-2">
+        <span className="fact">{matchLabel(m)}</span>
+        <span className="text-xs text-muted-foreground sm:text-sm">{fmtTime(m.started ?? m.scheduled, t.locale)}</span>
+      </span>
+      {/* One line per side, same icons as the next-match card (no floating "vs" word). */}
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        {side.partners.length > 0 && (
+          <span className="flex min-w-0 flex-wrap items-center gap-1">
+            <Handshake className="h-4 w-4 shrink-0 text-muted-foreground" aria-label={coop ? t.with : t.partner} />
+            {side.partners.map((id) => (
+              <ScopedChip key={id} id={id} alliance={coop ? "none" : ours} variant="compact" />
+            ))}
+          </span>
+        )}
+        {!coop && side.opponents.length > 0 && (
+          <span className="flex min-w-0 flex-wrap items-center gap-1">
+            <Swords className="h-4 w-4 shrink-0 text-muted-foreground" aria-label={t.vs} />
+            {side.opponents.map((id) => (
+              <ScopedChip key={id} id={id} alliance={otherAlliance(ours)} variant="compact" />
+            ))}
+          </span>
+        )}
       </span>
       <span className="ml-auto">
         <Result match={m} teamId={teamId} t={t} stack />
