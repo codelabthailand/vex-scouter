@@ -26,6 +26,8 @@ export const ROUNDS: Record<number, { code: string; stage: number }> = {
   3: { code: "QF", stage: 3 },
   4: { code: "SF", stage: 4 },
   5: { code: "F", stage: 5 },
+  // VEX IQ teamwork finals (rank 1+2, 3+4 … one match each, best score wins).
+  15: { code: "F", stage: 5 },
 };
 /** Play-order position of a round (unknown codes last). */
 export const roundStage = (round: number) => ROUNDS[round]?.stage ?? 9;
@@ -34,7 +36,7 @@ export const isElim = (m: Match) => roundStage(m.round) >= 2;
 
 export function matchLabel(m: Match): string {
   const p = ROUNDS[m.round]?.code ?? `R${m.round}`;
-  return m.round <= 2 ? `${p}${m.matchnum}` : `${p}${m.instance ?? 1}-${m.matchnum}`;
+  return m.round <= 2 || m.round === 15 ? `${p}${m.matchnum}` : `${p}${m.instance ?? 1}-${m.matchnum}`;
 }
 
 export type Side = {

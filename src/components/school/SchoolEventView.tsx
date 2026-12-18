@@ -18,11 +18,12 @@ import {
 } from "@/lib/school-match";
 import { LiveDot, ProgramLogo } from "./parts";
 import { PullToRefresh } from "@/components/PullToRefresh";
-import { AllTeamsView, AwardsView, BracketView, MatchesView, RankTable, SkillsTable, TimeView } from "./event-tabs";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AllTeamsView, AwardsView, BracketView, FinalsView, MatchesView, RankTable, SkillsTable, TimeView } from "./event-tabs";
 import { AppHeader } from "@/components/AppHeader";
 import { RefreshCw } from "lucide-react";
 import { Flag } from "@/components/Flag";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Clock, LayoutGrid } from "lucide-react";
 import { teamScreenHref } from "@/components/TeamStats";
 import { cn } from "@/lib/utils";
 import { EventStats, MatchList, MatchScope, NextFacts, PlayedRow, Teams } from "./match-parts";
@@ -57,6 +58,8 @@ export function SchoolEventView({
   const [tab, setTab] = useState<EventTab>(() =>
     (EVENT_TABS as readonly string[]).includes(initialTab ?? "") ? (initialTab as EventTab) : "teams",
   );
+  // "Our teams" has two views (owner): team cards, or every upcoming match by time.
+  const [view, setView] = useState<OurView>(() => (initialTab === "time" ? "time" : "cards"));
   const { t } = useMonitorText();
   const cacheKey = `vex-scout:school-event:${eventId}:${track.join(",")}`;
   const [data, setData] = useState<SchoolEventDetail | null>(null);
@@ -191,21 +194,31 @@ export function SchoolEventView({
 
           {!single && <EventTabs value={tab} onChange={setTab} t={t} bracket={data.program === "V5RC"} />}
 
-          {!single && (tab === "teams" || tab === "time") && (data.teams.length ?? 0) > 1 && (
-            <QuickFilter
-              teams={data.teams.map((x) => x.team.number).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))}
-              value={quick}
-              onChange={setQuick}
-              allLabel={t.all}
-            />
+          {!single && tab === "teams" && (
+            <div className="flex items-center gap-2">
+              {(data.teams.length ?? 0) > 1 && (
+                <QuickFilter
+                  teams={data.teams.map((x) => x.team.number).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))}
+                  value={quick}
+                  onChange={setQuick}
+                  allLabel={t.all}
+                  className="mx-0 min-w-0 flex-1 px-0"
+                />
+              )}
+              <ViewToggle value={view} onChange={setView} t={t} />
+            </div>
           )}
 
-          {!single && tab === "time" ? (
+          {!single && tab === "teams" && view === "time" ? (
             <TimeView teams={teams} data={data} t={t} />
           ) : !single && tab === "matches" ? (
             <MatchesView data={data} ourIds={ourIds} t={t} />
           ) : !single && tab === "bracket" ? (
-            <BracketView data={data} ourIds={ourIds} t={t} />
+            data.program === "VIQRC" ? (
+              <FinalsView data={data} ourIds={ourIds} t={t} />
+            ) : (
+              <BracketView data={data} ourIds={ourIds} t={t} />
+            )
           ) : !single && tab === "allteams" ? (
             <AllTeamsView data={data} ourIds={ourIds} t={t} />
           ) : !single && tab === "awards" ? (
@@ -275,7 +288,7 @@ function TeamCard({
         className="accent-head flex items-center gap-2 px-3 py-2 transition-[filter] hover:brightness-110"
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
-          <TeamChip team={self} className="text-base" variant="plain" />
+          <TeamChip team={self} variant="plain" size="lg" />
           <EventStats matches={matches} teamId={team.id} skills={x.skills} t={t} />
         </div>
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
@@ -314,14 +327,17 @@ function QuickFilter({
   value,
   onChange,
   allLabel,
+  className,
 }: {
   teams: string[];
   value: string | null;
   onChange: (v: string | null) => void;
   allLabel: string;
+  className?: string;
 }) {
   return (
     <FilterPills<string | null>
+      className={className}
       options={[{ value: null, label: allLabel }, ...teams.map((n) => ({ value: n, label: n, mono: true }))]}
       value={value}
       onChange={onChange}
@@ -329,7 +345,35 @@ function QuickFilter({
   );
 }
 
-const EVENT_TABS = ["teams", "time", "matches", "bracket", "rank", "skills", "allteams", "awards"] as const;
+const EVENT_TABS = ["teams", "matches", "bracket", "rank", "skills", "allteams", "awards"] as const;
+type OurView = "cards" | "time";
+
+/** Icon switch for the "Our teams" tab: team cards ↔ upcoming matches by time. */
+function ViewToggle({ value, onChange, t }: { value: OurView; onChange: (v: OurView) => void; t: MonitorText }) {
+  const opts: [OurView, React.ComponentType<{ className?: string }>, string][] = [
+    ["cards", LayoutGrid, t.viewCards],
+    ["time", Clock, t.viewTime],
+  ];
+  return (
+    <div className="ml-auto flex shrink-0 gap-0.5 rounded-lg border border-border bg-card p-0.5">
+      {opts.map(([k, Icon, label]) => (
+        <button
+          key={k}
+          type="button"
+          aria-label={label}
+          aria-pressed={value === k}
+          onClick={() => onChange(k)}
+          className={cn(
+            "flex h-8 w-9 items-center justify-center rounded-md",
+            value === k ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+          )}
+        >
+          <Icon className="h-4 w-4" />
+        </button>
+      ))}
+    </div>
+  );
+}
 type EventTab = (typeof EVENT_TABS)[number];
 
 /** The event screen's sections (VEX Via style); scrolls sideways on a phone. */
@@ -345,33 +389,46 @@ function EventTabs({
   /** V5 only — IQ finals are teamwork, no bracket. */
   bracket: boolean;
 }) {
-  const tabs: [EventTab, string][] = [
+  // Owner: one row, no wasted space — 3 everyday tabs + a 4th slot that opens
+  // the rest; when one of those is picked the slot shows its name, active.
+  const main: [EventTab, string][] = [
     ["teams", t.tabTeams],
-    ["time", t.tabTime],
     ["matches", t.tabMatches],
-    ...(bracket ? ([["bracket", t.tabBracket]] as [EventTab, string][]) : []),
     ["rank", t.tabRank],
+  ];
+  const more: [EventTab, string][] = [
     ["skills", t.tabSkills],
+    // Same slot, program-specific: V5 elimination bracket / IQ teamwork finals.
+    ["bracket", bracket ? t.tabBracket : t.tabFinals],
     ["allteams", t.tabAllTeams],
     ["awards", t.tabAwards],
   ];
+  const picked = more.find(([k]) => k === value);
+  const tabClass = (on: boolean) =>
+    cn(
+      "flex min-w-0 items-center justify-center gap-1 rounded-md px-1 py-1.5 text-sm font-medium outline-none",
+      on ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+    );
   return (
-    // Two rows of four (owner): every tab visible — a sideways-scrolling bar hid Awards.
     <div className="grid grid-cols-4 gap-1 rounded-lg border border-border bg-card p-1">
-      {tabs.map(([k, label]) => (
-        <button
-          key={k}
-          type="button"
-          onClick={() => onChange(k)}
-          aria-pressed={value === k}
-          className={cn(
-            "truncate rounded-md px-1 py-1.5 text-sm font-medium",
-            value === k ? "bg-primary text-primary-foreground" : "text-muted-foreground",
-          )}
-        >
-          {label}
+      {main.map(([k, label]) => (
+        <button key={k} type="button" onClick={() => onChange(k)} aria-pressed={value === k} className={tabClass(value === k)}>
+          <span className="truncate">{label}</span>
         </button>
       ))}
+      <DropdownMenu>
+        <DropdownMenuTrigger className={tabClass(!!picked)}>
+          <span className="truncate">{picked ? picked[1] : t.tabMore}</span>
+          <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" sideOffset={6}>
+          {more.map(([k, label]) => (
+            <DropdownMenuItem key={k} active={value === k} onSelect={() => onChange(k)}>
+              {label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

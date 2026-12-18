@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CircleCheck, CircleHelp, CircleX, Clock, LocateFixed, MapPin, Trophy } from "lucide-react";
+import { ChevronDown, CircleCheck, CircleHelp, CircleX, Clock, LocateFixed, MapPin, Trophy } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TeamChip } from "@/components/TeamChip";
 import { cn } from "@/lib/utils";
 import { toAlliance } from "@/lib/alliance";
@@ -145,6 +146,38 @@ export function TimeView({ teams, data, t }: { teams: TeamAtEvent[]; data: Schoo
 
 type Metric = "rank" | "opr" | "dpr" | "ccwm";
 
+/** "Sort: OPR ▾" — each choice carries its plain-language meaning. */
+function SortMenu({
+  metrics,
+  value,
+  onChange,
+  t,
+}: {
+  metrics: Metric[];
+  value: Metric;
+  onChange: (m: Metric) => void;
+  t: MonitorText;
+}) {
+  const name = (m: Metric) => (m === "rank" ? t.sortRank : m.toUpperCase());
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className="ml-auto flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold outline-none">
+        <span className="text-muted-foreground">{t.sortBy}</span>
+        <span className={value === "rank" ? "" : "text-primary"}>{name(value)}</span>
+        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={6} className="w-64">
+        {metrics.map((m) => (
+          <DropdownMenuItem key={m} active={value === m} onSelect={() => onChange(m)} className="flex-col items-start gap-0">
+            <span className="font-semibold">{name(m)}</span>
+            <span className="text-xs text-muted-foreground">{t.metricHint[m]}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function DivisionPicker({
   data,
   value,
@@ -192,17 +225,13 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
   if (!data.rankings.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noRankings}</div>;
   return (
     <div className="space-y-2">
-      <DivisionPicker data={data} value={div} onChange={setDiv} />
-      {hasPower && (
-        <FilterPills<Metric>
-          options={(coop ? (["rank", "opr"] as const) : (["rank", "opr", "dpr", "ccwm"] as const)).map((m) => ({
-            value: m,
-            label: m === "rank" ? t.sortRank : m.toUpperCase(),
-          }))}
-          value={metric}
-          onChange={setMetric}
-        />
-      )}
+      {/* One line: division pills (which list) + a small sort menu that says what each number means. */}
+      <div className="flex items-center gap-2">
+        <DivisionPicker data={data} value={div} onChange={setDiv} className="mx-0 min-w-0 flex-1 px-0" />
+        {hasPower && (
+          <SortMenu metrics={coop ? ["rank", "opr"] : ["rank", "opr", "dpr", "ccwm"]} value={metric} onChange={setMetric} t={t} />
+        )}
+      </div>
       <ul className="space-y-1">
         {rows.map((r) => (
           <li
@@ -563,6 +592,70 @@ export function BracketView({ data, ourIds, t }: { data: SchoolEventDetail; ourI
         </section>
       ))}
       <FindOursButton label={t.findOurs} deps={div} />
+    </div>
+  );
+}
+
+/* ───────────── VEX IQ finals ───────────── */
+
+/**
+ * VEX IQ teamwork finals (round 15): rank 1+2, 3+4 … play one match each,
+ * highest score wins. Played → standings by score; not started → the pairs
+ * the current ranking would give (projection).
+ */
+export function FinalsView({ data, ourIds, t }: { data: SchoolEventDetail; ourIds: Set<number>; t: MonitorText }) {
+  const ctx = { data };
+  const finals = (data.allMatches ?? []).filter(isElim);
+  type Row = { key: string; ids: number[]; score: number | null; when: string | null };
+  let rows: Row[];
+  const projected = !finals.length;
+  if (projected) {
+    const ranked = [...data.rankings].sort((a, b) => a.rank - b.rank);
+    rows = [];
+    for (let i = 0; i + 1 < ranked.length && rows.length < 10; i += 2)
+      rows.push({ key: `p${i}`, ids: [ranked[i].teamId, ranked[i + 1].teamId], score: null, when: null });
+  } else {
+    rows = finals
+      .map((m) => ({
+        key: String(m.id),
+        ids: m.alliances.flatMap((a) => (a.teams ?? []).map((x) => x.team.id)),
+        score: isScored(m) ? Math.max(...m.alliances.map((a) => a.score ?? 0)) : null,
+        when: m.started ?? m.scheduled ?? null,
+      }))
+      .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  }
+  if (!rows.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noRankings}</div>;
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">{projected ? t.finalsProjected : t.finalsHint}</p>
+      <ul className="space-y-1.5">
+        {rows.map((r, i) => {
+          const ours = r.ids.some((id) => ourIds.has(id));
+          return (
+            <li
+              key={r.key}
+              data-our-row={ours ? "" : undefined}
+              className={cn(
+                "flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm",
+                ours ? "state-active" : "state-past",
+              )}
+            >
+              <span className="fact w-9 shrink-0">{r.score != null ? t.place(i + 1) : `${i * 2 + 1}+${i * 2 + 2}`}</span>
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                {r.ids.map((id) => (
+                  <ScopedChip key={id} id={id} ctx={ctx} variant="compact" highlight={ourIds.has(id)} />
+                ))}
+                {r.score != null && i === 0 && <Trophy className="h-4 w-4 shrink-0 text-primary" />}
+              </span>
+              <span className="fact shrink-0 text-right">
+                {r.score != null ? r.score : r.when ? fmtTime(r.when, t.locale) : ""}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {projected && <p className="text-xs text-muted-foreground">{t.finalsHint}</p>}
+      <FindOursButton label={t.findOurs} />
     </div>
   );
 }

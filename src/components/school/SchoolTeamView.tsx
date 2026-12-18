@@ -94,7 +94,7 @@ export function SchoolTeamView({
             <Star className={starred ? "h-5 w-5 fill-current" : "h-5 w-5"} />
           </button>
         }
-        title={<TeamChip team={selfRef(target, roster)} variant="plain" />}
+        title={<TeamChip team={selfRef(target, roster)} variant="plain" size="lg" />}
         // School first (owner): who the team is, then where it plays.
         subtitle={[selfRef(target, roster).org, cached?.event.name].filter(Boolean).join(" · ") || undefined}
       />

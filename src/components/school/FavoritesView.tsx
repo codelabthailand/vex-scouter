@@ -222,6 +222,7 @@ function FavoriteRow({
               avg: ref?.avg ?? null,
             }}
             variant="plain"
+            size="lg"
           />
           {x && <EventStats matches={x.matches} teamId={x.team.id} skills={x.skills} t={t} />}
         </div>
