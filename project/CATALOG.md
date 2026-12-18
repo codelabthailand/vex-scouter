@@ -14,10 +14,10 @@
 |---|---|---|---|
 | [owner-checks.md](jobs/owner-checks.md) | 1 | 0 | Things only the owner can check (real device, real accounts). |
 
-### jobs/doing/
+### jobs/done/
 | File | KB | Sections | About |
 |---|---|---|---|
-| [monitor-pwa.md](jobs/doing/monitor-pwa.md) | 2 | 2 | - [x] Monitor/Teams/Favorites/Settings app, PWA, web push, cron-job.org — live at vex.codelabthailand.com, cro |
+| [2026-12.md](jobs/done/2026-12.md) | 1 | 1 | Finished topics, newest first. |
 
 ### knowledge/
 | File | KB | Sections | About |
