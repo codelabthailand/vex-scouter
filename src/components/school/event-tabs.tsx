@@ -203,11 +203,27 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
 
 export function SkillsTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds: Set<number>; t: MonitorText }) {
   const ctx = { data };
-  if (!data.skillsTable.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noSkills}</div>;
+  // Our teams with no run yet still get a row at the bottom ("not yet"),
+  // so the floating button can always find them.
+  const listed = new Set(data.skillsTable.map((r) => r.teamId));
+  const notYet = [...ourIds].filter((id) => !listed.has(id));
+  const rows = [
+    ...data.skillsTable,
+    ...notYet.map((teamId) => ({
+      teamId,
+      rank: null as number | null,
+      total: null as number | null,
+      driver: null,
+      programming: null,
+      driverAttempts: 0,
+      programmingAttempts: 0,
+    })),
+  ];
+  if (!rows.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noSkills}</div>;
   return (
     <div className="space-y-2">
       <ul className="space-y-1">
-        {data.skillsTable.map((r) => (
+        {rows.map((r) => (
           <li
             key={r.teamId}
             data-our-row={ourIds.has(r.teamId) ? "" : undefined}
@@ -216,12 +232,12 @@ export function SkillsTable({ data, ourIds, t }: { data: SchoolEventDetail; ourI
               ourIds.has(r.teamId) ? "state-active" : "border-transparent",
             )}
           >
-            <span className="fact w-8 shrink-0 text-right">{r.rank}</span>
+            <span className="fact w-8 shrink-0 text-right">{r.rank ?? "—"}</span>
             <span className="min-w-0 flex-1">
               <ScopedChip id={r.teamId} ctx={ctx} bare />
             </span>
             <span className="shrink-0 text-right">
-              <span className="fact block">{r.total}</span>
+              <span className="fact block">{r.total ?? t.skillsNotYet}</span>
               <span className="block text-[11px] text-muted-foreground">
                 <SkillsQuota
                   d={r.driverAttempts}
