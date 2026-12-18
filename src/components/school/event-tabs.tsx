@@ -11,6 +11,7 @@ import type { MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
 import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
 import { FilterPills } from "@/components/ui/filter-pills";
+import { Switch } from "@/components/ui/switch";
 import { excellenceRows, type Gate } from "@/lib/excellence";
 import { Input } from "@/components/ui/input";
 import { ROUNDS, fmtRecord, fmtRelDay, isElim, rankColClass, roundStage, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
@@ -148,10 +149,12 @@ function DivisionPicker({
   data,
   value,
   onChange,
+  className,
 }: {
   data: SchoolEventDetail;
   value: number | null;
   onChange: (v: number) => void;
+  className?: string;
 }) {
   const divs = data.divisions.filter((d) => d.total > 0);
   if (divs.length < 2) return null;
@@ -160,6 +163,7 @@ function DivisionPicker({
       options={divs.map((d) => ({ value: d.id, label: d.name }))}
       value={value}
       onChange={(v) => v != null && onChange(v)}
+      className={className}
     />
   );
 }
@@ -359,15 +363,16 @@ export function MatchesView({ data, ourIds, t }: { data: SchoolEventDetail; ourI
   if (!all.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noMatches}</div>;
   return (
     <div className="space-y-2">
-      <DivisionPicker data={data} value={div} onChange={setDiv} />
-      <FilterPills<boolean>
-        options={[
-          { value: false, label: t.all, count: inDiv.length },
-          { value: true, label: t.ourMatches, count: inDiv.filter(hasOurs).length },
-        ]}
-        value={oursOnly}
-        onChange={setOursOnly}
-      />
+      {/* One line: division pills (which list) + an "ours only" switch (a filter) — different controls, different looks. */}
+      <div className="flex items-center gap-3">
+        <DivisionPicker data={data} value={div} onChange={setDiv} className="mx-0 min-w-0 flex-1 px-0" />
+        <label className="ml-auto flex shrink-0 cursor-pointer items-center gap-2 text-sm font-semibold">
+          <span className={oursOnly ? "text-primary" : "text-muted-foreground"}>
+            {t.ourMatches} <span className="font-mono tabular-nums">{inDiv.filter(hasOurs).length}</span>
+          </span>
+          <Switch checked={oursOnly} onChange={setOursOnly} />
+        </label>
+      </div>
       <ul className="space-y-1.5">
         {rows.map((m) => {
           const ours = hasOurs(m);
@@ -667,7 +672,7 @@ function ExcellenceWatch({ data, ourIds, t }: { data: SchoolEventDetail; ourIds:
   const ctx = { data };
   const rows = excellenceRows(data, ourIds);
   if (!rows.length || !data.rankings.length) return null;
-  const line = (label: string, g: Gate, skills: boolean) => (
+  const line = (label: string, g: Gate, skills: boolean, extra?: React.ReactNode) => (
     <div className="flex items-start gap-1.5">
       {g.ok ? (
         <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-result-win" />
@@ -677,6 +682,8 @@ function ExcellenceWatch({ data, ourIds, t }: { data: SchoolEventDetail; ourIds:
       <span className="min-w-0 flex-1">
         <span className="font-semibold">{label}</span>{" "}
         <span className="text-muted-foreground">{skills && g.pos == null ? t.exNotRun : t.exPos(g.pos, g.cut)}</span>
+        {/* Score + runs used, so the coach sees how many tries are left. */}
+        {extra && <span className="block text-xs text-muted-foreground">{extra}</span>}
         {!g.ok && g.need != null && g.pos != null && (
           <span className="block text-xs font-semibold text-primary">{t.exNeed(g.need)}</span>
         )}
@@ -690,13 +697,27 @@ function ExcellenceWatch({ data, ourIds, t }: { data: SchoolEventDetail; ourIds:
       <ul className="space-y-1.5">
         {rows.map((r) => {
           const all = r.qual.ok && r.skills.ok && r.coding.ok;
+          const sk = data.skillsTable.find((x) => x.teamId === r.teamId);
+          const skillsExtra = (
+            <>
+              {t.exScore(sk?.total ?? 0)} ·{" "}
+              <span className="font-mono tabular-nums">
+                <SkillsQuota d={sk?.driverAttempts ?? 0} p={sk?.programmingAttempts ?? 0} driver={sk?.driver} programming={sk?.programming} />
+              </span>
+            </>
+          );
+          const codingExtra = (
+            <>
+              {t.exScore(sk?.programming ?? 0)} · {t.exTries(sk?.programmingAttempts ?? 0)}
+            </>
+          );
           return (
             <li key={r.teamId} className={cn("space-y-1 rounded-md border px-2 py-2 text-sm", all ? "state-active" : "state-past")}>
               <ScopedChip id={r.teamId} ctx={ctx} />
               {r.group && <p className="text-xs text-muted-foreground">{t.exGroup(r.group)}</p>}
               {line(t.exQual, r.qual, false)}
-              {line(t.exSkills, r.skills, true)}
-              {line(t.exCoding, r.coding, true)}
+              {line(t.exSkills, r.skills, true, skillsExtra)}
+              {line(t.exCoding, r.coding, true, codingExtra)}
               {all && <p className="text-xs font-semibold text-result-win">{t.exAllPass}</p>}
             </li>
           );

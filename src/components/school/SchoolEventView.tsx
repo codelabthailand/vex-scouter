@@ -356,7 +356,8 @@ function EventTabs({
     ["awards", t.tabAwards],
   ];
   return (
-    <div className="flex gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1">
+    // Two rows of four (owner): every tab visible — a sideways-scrolling bar hid Awards.
+    <div className="grid grid-cols-4 gap-1 rounded-lg border border-border bg-card p-1">
       {tabs.map(([k, label]) => (
         <button
           key={k}
@@ -364,7 +365,7 @@ function EventTabs({
           onClick={() => onChange(k)}
           aria-pressed={value === k}
           className={cn(
-            "shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium",
+            "truncate rounded-md px-1 py-1.5 text-sm font-medium",
             value === k ? "bg-primary text-primary-foreground" : "text-muted-foreground",
           )}
         >
