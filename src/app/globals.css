@@ -39,7 +39,9 @@
   --color-result-tie: var(--result-tie);
 
   --font-sans: var(--font-plex-thai), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Plex Thai right after the mono face: Thai text that lands in a mono
+     element uses the central Thai font, never a system fallback. */
+  --font-mono: var(--font-jetbrains), var(--font-plex-thai), ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);

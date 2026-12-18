@@ -237,15 +237,21 @@ export function SkillsTable({ data, ourIds, t }: { data: SchoolEventDetail; ourI
               <ScopedChip id={r.teamId} ctx={ctx} bare />
             </span>
             <span className="shrink-0 text-right">
-              <span className="fact block">{r.total ?? t.skillsNotYet}</span>
-              <span className="block text-[11px] text-muted-foreground">
-                <SkillsQuota
-                  d={r.driverAttempts}
-                  p={r.programmingAttempts}
-                  driver={r.driver}
-                  programming={r.programming}
-                />
-              </span>
+              {r.total == null ? (
+                <span className="block text-sm text-muted-foreground">{t.skillsNotYet}</span>
+              ) : (
+                <>
+                  <span className="fact block">{r.total}</span>
+                  <span className="block text-[11px] text-muted-foreground">
+                    <SkillsQuota
+                      d={r.driverAttempts}
+                      p={r.programmingAttempts}
+                      driver={r.driver}
+                      programming={r.programming}
+                    />
+                  </span>
+                </>
+              )}
             </span>
           </li>
         ))}
