@@ -26,6 +26,8 @@ import {
   type TeamAtEvent,
   type RankRow,
   type SkillsRow,
+  type AwardRow,
+  type RosterRow,
 } from "@/lib/school";
 
 /*
@@ -181,7 +183,7 @@ export function getSchoolEvent(
     if (!item && !tracked.length) throw new Error("None of our teams is entered in this event");
 
     // One Supabase read for every part (lib/event-cache); stale parts refresh in the background.
-    const { event, matches, rankings, teams: eventTeams, skills } = await loadEventData(eventId, { fresh });
+    const { event, matches, rankings, teams: eventTeams, skills, awards } = await loadEventData(eventId, { fresh });
     const program: ProgramCode =
       item?.program ?? (PROGRAMS.find((p) => p.id === event.program?.id)?.code as ProgramCode) ?? "V5RC";
     const def = findProgram(program)!;
@@ -345,10 +347,46 @@ export function getSchoolEvent(
         programmingAttempts: r.programmingAttempts,
       }));
 
+    // Matches tab: only the fields it draws (the full objects are ~3× larger).
+    const allMatches: Match[] = [...matches].sort(playOrder).map((m) => ({
+      id: m.id,
+      division: m.division ? { id: m.division.id, name: m.division.name } : null,
+      round: m.round,
+      instance: m.instance,
+      matchnum: m.matchnum,
+      scheduled: m.scheduled ?? null,
+      started: m.started ?? null,
+      scored: m.scored,
+      field: m.field ?? null,
+      name: m.name ?? null,
+      alliances: m.alliances.map((a) => ({
+        color: a.color,
+        score: a.score,
+        teams: (a.teams ?? []).map((x) => ({ team: { id: x.team.id, name: x.team.name } })),
+      })),
+    }));
+    const roster: RosterRow[] = eventTeams.map((t) => ({
+      teamId: t.id,
+      organization: t.organization ?? null,
+      city: t.location?.city ?? null,
+    }));
+    const awardRows: AwardRow[] = [...awards]
+      .sort((a, b) => (a.order ?? 99) - (b.order ?? 99))
+      .map((a) => ({
+        // "Excellence Award - High School (VRC/VEXU/VAIRC)" → drop the program list.
+        title: a.title.replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+/g, " ").trim(),
+        teamIds: (a.teamWinners ?? []).map((w) => w.team.id),
+        people: a.individualWinners ?? [],
+        qualifies: a.qualifications ?? [],
+      }));
+
     return {
       generatedAt: Date.now(),
       rankings: rankRows,
       skillsTable,
+      allMatches,
+      roster,
+      awards: awardRows,
       event: toInfo(event),
       program,
       seasonId: season.id,

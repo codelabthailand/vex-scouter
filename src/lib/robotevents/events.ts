@@ -1,10 +1,12 @@
 import { reGet, reGetAllPaged } from "./client";
 import {
+  AwardSchema,
   EventRefSchema,
   MatchSchema,
   RankingSchema,
   SkillSchema,
   TeamSchema,
+  type Award,
   type EventRef,
   type Match,
   type Ranking,
@@ -221,4 +223,15 @@ export async function getEventMatches(
     ),
   );
   return perDivision.flat();
+}
+
+/** Awards given at one event (winners filled in as the event announces them). */
+export async function getEventAwards(eventId: number, revalidate = 600): Promise<Award[]> {
+  return reGetAllPaged(
+    `/events/${eventId}/awards`,
+    {},
+    AwardSchema,
+    { revalidate, tags: [`event:${eventId}`, `event:${eventId}:awards`] },
+    5,
+  );
 }

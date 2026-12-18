@@ -121,6 +121,23 @@ export type SchoolEventDetail = {
   rankings: RankRow[];
   /** Skills standings, every team (best total first). */
   skillsTable: SkillsRow[];
+  /** Every match of the event, play order, trimmed to what the Matches tab draws. */
+  allMatches: Match[];
+  /** Every registered team (All-teams tab); number/name/flag come from teamNames. */
+  roster: RosterRow[];
+  /** Awards in the event's order; teamIds empty until the winner is announced. */
+  awards: AwardRow[];
+};
+
+export type RosterRow = { teamId: number; organization: string | null; city: string | null };
+
+export type AwardRow = {
+  title: string;
+  teamIds: number[];
+  /** Individual awards (volunteer, mentor …) name people, not teams. */
+  people: string[];
+  /** Qualifies the winner for a higher event (Signature / Worlds …). */
+  qualifies: string[];
 };
 
 export type RankRow = {

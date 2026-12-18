@@ -2,11 +2,12 @@ import { after } from "next/server";
 import {
   getDivisionRankings,
   getEvent,
+  getEventAwards,
   getEventMatches,
   getEventSkills,
   getEventTeams,
 } from "@/lib/robotevents/events";
-import type { EventRef, Match, Ranking, Skill, Team } from "@/lib/robotevents/schemas";
+import type { Award, EventRef, Match, Ranking, Skill, Team } from "@/lib/robotevents/schemas";
 import { DATA_AGE, timingOf } from "@/lib/school-match";
 import { rest, supabaseConfigured } from "@/lib/supabase-rest";
 
@@ -26,9 +27,10 @@ export type EventData = {
   rankings: Ranking[];
   teams: Team[];
   skills: Skill[];
+  awards: Award[];
 };
 
-type Part = "event" | "matches" | "rankings" | "teams" | "skills";
+type Part = "event" | "matches" | "rankings" | "teams" | "skills" | "awards";
 type Row = { part: Part; data: unknown; fetched_at: string };
 
 const TABLE = "vexhub_event_cache";
@@ -49,6 +51,7 @@ const FETCHERS: Record<Part, (id: number, event: EventRef | null) => Promise<unk
     ).flat(),
   teams: (id) => getEventTeams(id),
   skills: (id) => getEventSkills(id, 0),
+  awards: (id) => getEventAwards(id, 0),
 };
 
 /** Max age (seconds) per part, by the event's state (central DATA_AGE). */
@@ -57,6 +60,8 @@ function maxAgeOf(part: Part, event: EventRef): number {
   if (part === "matches") return age.matches;
   if (part === "rankings") return age.rankings;
   if (part === "skills") return age.skills;
+  // Winners are announced during the event; afterwards they never change.
+  if (part === "awards") return timingOf(event) === "past" ? 86400 : 600;
   return 3600; // event info + roster rarely change
 }
 
@@ -117,8 +122,8 @@ function refreshLater(eventId: number, part: Part, event: EventRef | null, old: 
 
 async function direct(eventId: number): Promise<EventData> {
   const event = await getEvent(eventId);
-  const [matches, rankings, teams, skills] = await Promise.all(
-    (["matches", "rankings", "teams", "skills"] as const).map((p) =>
+  const [matches, rankings, teams, skills, awards] = await Promise.all(
+    (["matches", "rankings", "teams", "skills", "awards"] as const).map((p) =>
       FETCHERS[p](eventId, event).catch(() => []),
     ),
   );
@@ -128,6 +133,7 @@ async function direct(eventId: number): Promise<EventData> {
     rankings: rankings as Ranking[],
     teams: teams as Team[],
     skills: skills as Skill[],
+    awards: awards as Award[],
   };
 }
 
@@ -150,7 +156,7 @@ export async function loadEventData(eventId: number, opts: { fresh?: boolean } =
   else if (ageSec(eventRow) > maxAgeOf("event", event)) refreshLater(eventId, "event", null, event);
   const live = timingOf(event) === "live";
 
-  const parts = ["matches", "rankings", "teams", "skills"] as const;
+  const parts = ["matches", "rankings", "teams", "skills", "awards"] as const;
   const values = await Promise.all(
     parts.map(async (part) => {
       const row = byPart.get(part);
@@ -168,12 +174,13 @@ export async function loadEventData(eventId: number, opts: { fresh?: boolean } =
       return row!.data;
     }),
   );
-  const [matches, rankings, teams, skills] = values;
+  const [matches, rankings, teams, skills, awards] = values;
   return {
     event,
     matches: matches as Match[],
     rankings: rankings as Ranking[],
     teams: teams as Team[],
     skills: skills as Skill[],
+    awards: awards as Award[],
   };
 }

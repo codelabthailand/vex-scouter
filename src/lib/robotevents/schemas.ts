@@ -25,6 +25,17 @@ export const AwardSchema = z.object({
   title: z.string(),
   event: z.object({ id: z.number(), name: z.string() }).nullable().optional(),
   qualifications: z.array(z.string()).optional(),
+  /** Display order at the event (1 = top award). */
+  order: z.number().nullable().optional(),
+  teamWinners: z
+    .array(
+      z.object({
+        division: z.object({ id: z.number(), name: z.string().optional() }).nullable().optional(),
+        team: z.object({ id: z.number(), name: z.string().optional() }),
+      }),
+    )
+    .optional(),
+  individualWinners: z.array(z.string()).optional(),
 });
 export type Award = z.infer<typeof AwardSchema>;
 

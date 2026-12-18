@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Clock, LocateFixed, MapPin } from "lucide-react";
+import { Clock, LocateFixed, MapPin, Trophy } from "lucide-react";
 import { TeamChip } from "@/components/TeamChip";
 import { cn } from "@/lib/utils";
 import { toAlliance } from "@/lib/alliance";
@@ -10,8 +10,9 @@ import type { MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
 import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
 import { FilterPills } from "@/components/ui/filter-pills";
+import { Input } from "@/components/ui/input";
 import { fmtRecord, fmtRelDay, rankColClass, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
-import { SkillsQuota, refOf } from "./match-parts";
+import { SkillsQuota, isScored, refOf } from "./match-parts";
 
 /*
  * Extra tabs of the event screen (owner: like the VEX Via app, inside the
@@ -19,6 +20,9 @@ import { SkillsQuota, refOf } from "./match-parts";
  *   TimeView   upcoming matches of OUR teams in time order (so none is missed)
  *   RankTable  qualification rankings, all teams, ours highlighted
  *   SkillsTable skills standings, all teams, ours highlighted
+ *   MatchesView every match of the event, ours highlighted
+ *   AllTeamsView every registered team, searchable, ours highlighted
+ *   AwardsView  awards in the event's order + winners
  */
 
 type ChipCtx = { data: SchoolEventDetail };
@@ -29,6 +33,7 @@ function ScopedChip({
   alliance = "none",
   highlight = false,
   bare = false,
+  variant,
 }: {
   id: number;
   ctx: ChipCtx;
@@ -36,6 +41,7 @@ function ScopedChip({
   highlight?: boolean;
   /** Hide rank / W-L-T inside the chip (a table already has those columns). */
   bare?: boolean;
+  variant?: "chip" | "compact";
 }) {
   const { data } = ctx;
   const ref = refOf(data.teamNames, id);
@@ -44,6 +50,7 @@ function ScopedChip({
       team={bare ? { ...ref, rank: null, record: null } : ref}
       alliance={alliance}
       highlight={highlight}
+      variant={variant}
       program={data.program}
       seasonId={data.seasonId}
       eventId={data.event.id}
@@ -280,6 +287,208 @@ export function SkillsTable({ data, ourIds, t }: { data: SchoolEventDetail; ourI
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">{t.skillsHint}</p>
+      <FindOursButton label={t.findOurs} />
+    </div>
+  );
+}
+
+/* ───────────── All matches ───────────── */
+
+/** Division that holds most of our teams (tabs open there). */
+function ourDivision(data: SchoolEventDetail): number | null {
+  const count = new Map<number, number>();
+  for (const x of data.teams) if (x.divisionId != null) count.set(x.divisionId, (count.get(x.divisionId) ?? 0) + 1);
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? data.divisions[0]?.id ?? null;
+}
+
+/**
+ * Every match of the event in play order (VEX Via style): one line per
+ * alliance with its score at the end, winner's score bold in its colour.
+ * Matches with one of ours are tinted; "Ours" narrows the list to them.
+ */
+export function MatchesView({ data, ourIds, t }: { data: SchoolEventDetail; ourIds: Set<number>; t: MonitorText }) {
+  const [div, setDiv] = useState<number | null>(() => ourDivision(data));
+  const [oursOnly, setOursOnly] = useState(false);
+  const ctx = { data };
+  const hasOurs = (m: Match) => m.alliances.some((a) => (a.teams ?? []).some((x) => ourIds.has(x.team.id)));
+  const all = data.allMatches ?? []; // snapshots cached before this field existed
+  const inDiv = all.filter((m) => div == null || (m.division?.id ?? null) === div || data.divisions.length < 2);
+  const rows = oursOnly ? inDiv.filter(hasOurs) : inDiv;
+  const nowLabel = data.divisions.find((d) => d.id === div)?.current?.label ?? data.divisions[0]?.current?.label ?? null;
+  if (!all.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noMatches}</div>;
+  return (
+    <div className="space-y-2">
+      <DivisionPicker data={data} value={div} onChange={setDiv} />
+      <FilterPills<boolean>
+        options={[
+          { value: false, label: t.all, count: inDiv.length },
+          { value: true, label: t.ourMatches, count: inDiv.filter(hasOurs).length },
+        ]}
+        value={oursOnly}
+        onChange={setOursOnly}
+      />
+      <ul className="space-y-1.5">
+        {rows.map((m) => {
+          const ours = hasOurs(m);
+          const coop = isCoop(m);
+          const scored = isScored(m);
+          const scores = m.alliances.map((a) => a.score ?? 0);
+          const top = Math.max(...scores);
+          const isNow = !!nowLabel && matchLabel(m) === nowLabel && !scored;
+          return (
+            <li
+              key={m.id}
+              data-our-row={ours ? "" : undefined}
+              className={cn(
+                "flex items-start gap-2 rounded-md border px-2 py-1.5 text-sm",
+                ours ? "state-active" : scored ? "state-past" : "border-transparent",
+              )}
+            >
+              <span className="flex w-14 shrink-0 flex-col">
+                <span className="fact">{matchLabel(m)}</span>
+                <span className={cn("text-xs", isNow ? "font-semibold text-primary" : "text-muted-foreground")}>
+                  {fmtTime(m.started ?? m.scheduled, t.locale)}
+                </span>
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                {/* IQ teamwork: both teams of the pair on one line. */}
+                {(coop
+                  ? [{ color: "none", score: top, teams: m.alliances.flatMap((a) => a.teams ?? []) }]
+                  : m.alliances
+                ).map((a, i) => {
+                  const win = scored && !coop && scores[i] === top && scores.some((x) => x !== top);
+                  return (
+                    <span key={a.color} className="flex min-w-0 items-center gap-1">
+                      <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+                        {(a.teams ?? []).map((x) => (
+                          <ScopedChip
+                            key={x.team.id}
+                            id={x.team.id}
+                            ctx={ctx}
+                            variant="compact"
+                            highlight={ourIds.has(x.team.id)}
+                            alliance={coop ? "none" : toAlliance(a.color)}
+                          />
+                        ))}
+                      </span>
+                      {scored && !coop && (
+                        <span
+                          className={cn(
+                            "fact w-9 shrink-0 text-right",
+                            win
+                              ? toAlliance(a.color) === "red"
+                                ? "font-bold text-alliance-red"
+                                : "font-bold text-alliance-blue"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {a.score ?? 0}
+                        </span>
+                      )}
+                    </span>
+                  );
+                })}
+              </span>
+              {/* IQ teamwork: one shared score for the pair. */}
+              {scored && coop && <span className="fact w-9 shrink-0 text-right">{top}</span>}
+            </li>
+          );
+        })}
+      </ul>
+      <FindOursButton label={t.findOurs} deps={`${div}:${oursOnly}`} />
+    </div>
+  );
+}
+
+/* ───────────── All teams ───────────── */
+
+/** Every registered team, by number; search by number, name or school. */
+export function AllTeamsView({ data, ourIds, t }: { data: SchoolEventDetail; ourIds: Set<number>; t: MonitorText }) {
+  const [q, setQ] = useState("");
+  const ctx = { data };
+  const rows = useMemo(
+    () =>
+      (data.roster ?? [])
+        .map((r) => ({ ...r, ref: refOf(data.teamNames, r.teamId) }))
+        .sort((a, b) => a.ref.number.localeCompare(b.ref.number, undefined, { numeric: true })),
+    [data.roster, data.teamNames],
+  );
+  const needle = q.trim().toLowerCase();
+  const shown = needle
+    ? rows.filter((r) =>
+        [r.ref.number, r.ref.name, r.organization, r.city].some((v) => v?.toLowerCase().includes(needle)),
+      )
+    : rows;
+  if (!rows.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noTeamsYet}</div>;
+  return (
+    <div className="space-y-2">
+      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.findPlaceholder} />
+      <p className="text-xs text-muted-foreground">{t.teamCount(shown.length)}</p>
+      <ul className="space-y-1">
+        {shown.map((r) => (
+          <li
+            key={r.teamId}
+            data-our-row={ourIds.has(r.teamId) ? "" : undefined}
+            className={cn(
+              "rounded-md border px-1.5 py-1.5 text-sm",
+              ourIds.has(r.teamId) ? "state-active" : "border-transparent",
+            )}
+          >
+            <ScopedChip id={r.teamId} ctx={ctx} />
+            {(r.organization || r.city) && (
+              <span className="mt-0.5 block truncate px-1 text-xs text-muted-foreground">
+                {[r.organization, r.city].filter(Boolean).join(" · ")}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <FindOursButton label={t.findOurs} deps={needle} />
+    </div>
+  );
+}
+
+/* ───────────── Awards ───────────── */
+
+/** Awards in the event's order; winners as chips, ours tinted, "not announced" until then. */
+export function AwardsView({ data, ourIds, t }: { data: SchoolEventDetail; ourIds: Set<number>; t: MonitorText }) {
+  const ctx = { data };
+  const awards = data.awards ?? [];
+  if (!awards.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noAwards}</div>;
+  return (
+    <div className="space-y-2">
+      <ul className="space-y-1.5">
+        {awards.map((a, i) => {
+          const ours = a.teamIds.some((id) => ourIds.has(id));
+          const done = a.teamIds.length > 0 || a.people.length > 0;
+          return (
+            <li
+              key={`${a.title}:${i}`}
+              data-our-row={ours ? "" : undefined}
+              className={cn("rounded-md border px-2 py-2 text-sm", ours ? "state-active" : "border-transparent")}
+            >
+              <div className="flex items-start gap-1.5">
+                <Trophy className={cn("mt-0.5 h-4 w-4 shrink-0", ours ? "text-primary" : "text-muted-foreground")} />
+                <span className="min-w-0 flex-1 font-semibold">{a.title}</span>
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-5">
+                {a.teamIds.map((id) => (
+                  <ScopedChip key={id} id={id} ctx={ctx} highlight={ourIds.has(id)} />
+                ))}
+                {a.people.map((p) => (
+                  <span key={p} className="text-sm">{p}</span>
+                ))}
+                {!done && <span className="text-xs text-muted-foreground">{t.awardPending}</span>}
+              </div>
+              {a.qualifies.length > 0 && (
+                <p className="mt-1 pl-5 text-xs text-muted-foreground">
+                  {t.qualifiesFor} {a.qualifies.join(", ")}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
       <FindOursButton label={t.findOurs} />
     </div>
   );

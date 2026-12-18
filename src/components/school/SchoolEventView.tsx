@@ -18,7 +18,7 @@ import {
 } from "@/lib/school-match";
 import { LiveDot, ProgramLogo } from "./parts";
 import { PullToRefresh } from "@/components/PullToRefresh";
-import { RankTable, SkillsTable, TimeView } from "./event-tabs";
+import { AllTeamsView, AwardsView, MatchesView, RankTable, SkillsTable, TimeView } from "./event-tabs";
 import { AppHeader } from "@/components/AppHeader";
 import { RefreshCw } from "lucide-react";
 import { Flag } from "@/components/Flag";
@@ -197,6 +197,12 @@ export function SchoolEventView({
 
           {!single && tab === "time" ? (
             <TimeView teams={teams} data={data} t={t} />
+          ) : !single && tab === "matches" ? (
+            <MatchesView data={data} ourIds={ourIds} t={t} />
+          ) : !single && tab === "allteams" ? (
+            <AllTeamsView data={data} ourIds={ourIds} t={t} />
+          ) : !single && tab === "awards" ? (
+            <AwardsView data={data} ourIds={ourIds} t={t} />
           ) : !single && tab === "rank" ? (
             <RankTable data={data} ourIds={ourIds} t={t} />
           ) : !single && tab === "skills" ? (
@@ -315,18 +321,21 @@ function QuickFilter({
   );
 }
 
-type EventTab = "teams" | "time" | "rank" | "skills";
+type EventTab = "teams" | "time" | "matches" | "rank" | "skills" | "allteams" | "awards";
 
-/** Our teams · Timeline · Rankings · Skills — the event screen's sections. */
+/** The event screen's sections (VEX Via style); scrolls sideways on a phone. */
 function EventTabs({ value, onChange, t }: { value: EventTab; onChange: (v: EventTab) => void; t: MonitorText }) {
   const tabs: [EventTab, string][] = [
     ["teams", t.tabTeams],
     ["time", t.tabTime],
+    ["matches", t.tabMatches],
     ["rank", t.tabRank],
     ["skills", t.tabSkills],
+    ["allteams", t.tabAllTeams],
+    ["awards", t.tabAwards],
   ];
   return (
-    <div className="grid grid-cols-4 rounded-lg border border-border bg-card p-1">
+    <div className="flex gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1">
       {tabs.map(([k, label]) => (
         <button
           key={k}
@@ -334,7 +343,7 @@ function EventTabs({ value, onChange, t }: { value: EventTab; onChange: (v: Even
           onClick={() => onChange(k)}
           aria-pressed={value === k}
           className={cn(
-            "rounded-md px-1 py-1.5 text-sm font-medium",
+            "shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium",
             value === k ? "bg-primary text-primary-foreground" : "text-muted-foreground",
           )}
         >
