@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Pencil } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useMonitorSettings } from "@/lib/monitor-settings";
 import { AppHeader } from "@/components/AppHeader";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -28,6 +30,12 @@ const TAB_KEY = "vex-scout:school-program";
 export function SchoolEventsView() {
   const { t } = useMonitorText();
   const { items, mounted, events, loading, reload } = useFavoriteEvents();
+  const { settings, ready } = useMonitorSettings();
+  const router = useRouter();
+  // First run → setup screen (teams + notifications).
+  useEffect(() => {
+    if (ready && mounted && !settings.onboarded && !items.length) router.replace("/welcome");
+  }, [ready, mounted, settings.onboarded, items.length, router]);
   const [program, setProgram] = useState<ProgramCode>("VIQRC");
 
   useEffect(() => {
@@ -59,14 +67,25 @@ export function SchoolEventsView() {
   return (
     <PullToRefresh onRefresh={reload}>
       <div className="space-y-3" data-program={program}>
-        <AppHeader title={t.monitorTitle} />
+        <AppHeader
+          title={t.monitorTitle}
+          action={
+            <Link
+              href="/settings"
+              aria-label={t.editTeams}
+              className="inline-flex h-10 items-center gap-1 rounded-full px-3 text-sm font-semibold text-primary hover:bg-muted"
+            >
+              <Pencil className="h-4 w-4" /> {t.editTeams}
+            </Link>
+          }
+        />
         <ProgramTabs value={program} onChange={pick} counts={counts} />
 
         {mounted && !items.length && (
           <EmptyState
             title={t.noFavorites}
             action={
-              <Link href="/welcome" className="text-sm font-semibold text-primary hover:underline">
+              <Link href="/settings" className="text-sm font-semibold text-primary hover:underline">
                 {t.pickTeams} →
               </Link>
             }

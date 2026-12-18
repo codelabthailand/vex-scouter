@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Sans_Thai, JetBrains_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TeamStatsProvider } from "@/components/TeamStats";
+import { AppBoot } from "@/components/AppBoot";
 import { SETTINGS_BOOT_SCRIPT } from "@/lib/monitor-settings-boot";
 import "./globals.css";
 
@@ -25,11 +26,14 @@ export const metadata: Metadata = {
   icons: {
     icon: "/logo.svg",
     shortcut: "/logo.svg",
-    apple: "/logo.svg",
+    apple: "/icons/apple-touch-icon.png",
   },
+  // PWA: installable, full-screen on iOS home screen.
+  appleWebApp: { capable: true, title: "VEX Hub", statusBarStyle: "black-translucent" },
 };
 
 export const viewport = {
+  themeColor: "#0a0a0a",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -52,7 +56,10 @@ export default function RootLayout({
       </head>
       <body className="min-h-full bg-background text-foreground">
         <TooltipProvider delayDuration={150}>
-          <TeamStatsProvider>{children}</TeamStatsProvider>
+          <TeamStatsProvider>
+            <AppBoot />
+            {children}
+          </TeamStatsProvider>
         </TooltipProvider>
       </body>
     </html>

@@ -7,20 +7,28 @@ import { useCallback, useEffect, useState } from "react";
  * <html> by applySettings() and by the no-flash script in the root layout.
  *   theme  dark | light            → html.dark
  *   font   normal | small          → html[data-font="small"] (one step down)
- *   myTeams team numbers I coach   → "My teams" mode
+ *   onboarded  first-run setup done (else Monitor sends you to /welcome)
+ *   notify     which alerts this device wants (results / next match)
+ * Followed teams = the favorites list (lib/favorites), not stored here.
  * Language lives in lib/i18n/monitor.ts (same storage pattern).
  */
 
 export type MonitorSettings = {
   theme: "dark" | "light";
   font: "normal" | "small";
-  myTeams: string[];
+  onboarded: boolean;
+  notify: { results: boolean; next: boolean };
 };
 
 import { SETTINGS_KEY } from "./monitor-settings-boot";
 export { SETTINGS_KEY };
 const EVENT = "vex-scout:settings-changed";
-export const DEFAULT_SETTINGS: MonitorSettings = { theme: "dark", font: "normal", myTeams: [] };
+export const DEFAULT_SETTINGS: MonitorSettings = {
+  theme: "dark",
+  font: "normal",
+  onboarded: false,
+  notify: { results: true, next: true },
+};
 
 export function readSettings(): MonitorSettings {
   try {
@@ -29,7 +37,11 @@ export function readSettings(): MonitorSettings {
     return {
       theme: p.theme === "light" ? "light" : "dark",
       font: p.font === "small" ? "small" : "normal",
-      myTeams: Array.isArray(p.myTeams) ? p.myTeams.filter((x) => typeof x === "string") : [],
+      onboarded: p.onboarded === true,
+      notify: {
+        results: p.notify?.results !== false,
+        next: p.notify?.next !== false,
+      },
     };
   } catch {
     return DEFAULT_SETTINGS;

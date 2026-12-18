@@ -117,7 +117,7 @@ function TopBar() {
 function BottomTabBar() {
   const pathname = usePathname();
   // Each tab remembers its last screen; tapping the active tab → its root.
-  const tabs = useTabMemory(PRIMARY_NAV, pathname);
+  const tabs = useTabMemory(PRIMARY_NAV, pathname, TOOLS_NAV);
   const eventsHref = useEventsHref(pathname);
   return (
     <nav

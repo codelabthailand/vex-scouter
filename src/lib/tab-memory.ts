@@ -30,12 +30,19 @@ function write(m: Memory) {
   }
 }
 
-export function useTabMemory(tabs: NavItem[], pathname: string) {
+export function useTabMemory(tabs: NavItem[], pathname: string, otherPages: NavItem[] = []) {
   const [mem, setMem] = useState<Memory>({ current: null, paths: {} });
 
   // Every navigation: decide the owning tab, remember its last screen.
   useEffect(() => {
     const m = read();
+    // A page of another menu (More → Settings, Age Check…): no tab owns it.
+    if (otherPages.some((t) => isNavItemActive(t, pathname))) {
+      m.current = null;
+      write(m);
+      const id0 = requestAnimationFrame(() => setMem({ ...m }));
+      return () => cancelAnimationFrame(id0);
+    }
     const root = tabs.find((t) => t.href === pathname);
     const owner =
       root?.href ??
@@ -49,7 +56,7 @@ export function useTabMemory(tabs: NavItem[], pathname: string) {
     write(m);
     const id = requestAnimationFrame(() => setMem(m));
     return () => cancelAnimationFrame(id);
-  }, [pathname, tabs]);
+  }, [pathname, tabs, otherPages]);
 
   /** Where a tab button goes: its root if already active, else its last screen. */
   const hrefFor = useCallback(
@@ -63,8 +70,11 @@ export function useTabMemory(tabs: NavItem[], pathname: string) {
     write(m);
   }, []);
   const isActive = useCallback(
-    (tab: NavItem) => (mem.current ? mem.current === tab.href : isNavItemActive(tab, pathname)),
-    [mem, pathname],
+    (tab: NavItem) =>
+      mem.current
+        ? mem.current === tab.href
+        : !otherPages.some((t) => isNavItemActive(t, pathname)) && isNavItemActive(tab, pathname),
+    [mem, pathname, otherPages],
   );
   return { hrefFor, select, isActive };
 }

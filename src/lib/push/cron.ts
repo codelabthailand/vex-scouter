@@ -1,0 +1,108 @@
+/*
+ * Push cron (called every minute by an external scheduler):
+ *   for every subscription's teams that are at a LIVE event →
+ *     "result": a match of the team got a score → "2989A Q38: W 135–40"
+ *     "next":   the team's next match is ≤ 15 min away (ETA incl. delay)
+ * Teams are grouped per event so one event = one cached monitor build.
+ * Each (device, match, kind) is claimed once in vexhub_push_sent.
+ */
+import { getTeamEvents } from "@/lib/robotevents/events";
+import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
+import { findCurrentSeason } from "@/lib/robotevents/season";
+import { findProgram } from "@/lib/robotevents/programs";
+import type { EventRef } from "@/lib/robotevents/schemas";
+import { getSchoolEvent } from "@/lib/school-monitor";
+import { isCoop, matchLabel, matchStarted, sideOf, timingOf } from "@/lib/school-match";
+import { claimSend, listSubscriptions, type PushSubRow } from "./store";
+import { sendPush } from "./send";
+
+const NEXT_WINDOW_MIN = 15;
+const RESULT_MAX_AGE_MS = 3 * 60 * 60 * 1000; // don't flood old results on first run
+
+const key = (n: string, p: string) => `${p}:${n.toUpperCase()}`;
+
+// Server runs in UTC (Vercel) — always format for Thai users explicitly.
+const thTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" });
+
+async function liveEventOf(number: string, program: string): Promise<EventRef | null> {
+  const def = findProgram(program);
+  if (!def) return null;
+  const [team] = await lookupTeamsByNumbers([number], def.id);
+  if (!team) return null;
+  const season = await findCurrentSeason(def.id);
+  const events = await getTeamEvents(team.id, season.id).catch(() => [] as EventRef[]);
+  return events.find((e) => timingOf(e) === "live") ?? null;
+}
+
+export async function runPushCron(now = Date.now()) {
+  const subs = await listSubscriptions();
+  const stats = { subs: subs.length, events: 0, sent: 0 };
+  if (!subs.length) return stats;
+
+  // team → live event
+  const teams = new Map<string, { number: string; program: string }>();
+  for (const s of subs) for (const t of s.teams ?? []) teams.set(key(t.number, t.program), t);
+  const eventOfTeam = new Map<string, EventRef>();
+  for (const [k, t] of teams) {
+    const ev = await liveEventOf(t.number, t.program).catch(() => null);
+    if (ev) eventOfTeam.set(k, ev);
+  }
+
+  // event → tracked numbers → one monitor build
+  const byEvent = new Map<number, Set<string>>();
+  for (const [k, ev] of eventOfTeam) {
+    const set = byEvent.get(ev.id) ?? new Set<string>();
+    set.add(k.split(":")[1]);
+    byEvent.set(ev.id, set);
+  }
+  stats.events = byEvent.size;
+
+  for (const [eventId, numbers] of byEvent) {
+    const detail = await getSchoolEvent(eventId, false, [...numbers]).catch(() => null);
+    if (!detail) continue;
+    for (const x of detail.teams) {
+      const k = key(x.team.number, detail.program);
+      const followers = subs.filter((s) => (s.teams ?? []).some((t) => key(t.number, t.program) === k));
+      if (!followers.length) continue;
+      const url = `/school/${eventId}/team/${encodeURIComponent(x.team.number)}?program=${detail.program}`;
+
+      // Results: every scored match not pushed yet (recent ones only).
+      for (const m of x.matches) {
+        const scored = m.scored || m.alliances.some((a) => (a.score ?? 0) > 0);
+        if (!scored) continue;
+        const at = new Date(m.started ?? m.scheduled ?? 0).getTime();
+        const recent = now - at < RESULT_MAX_AGE_MS;
+        const side = sideOf(m, x.team.id);
+        const body = isCoop(m)
+          ? `${matchLabel(m)} · ${side.ourScore ?? 0} pts`
+          : `${matchLabel(m)} · ${(side.ourScore ?? 0) > (side.theirScore ?? 0) ? "W" : (side.ourScore ?? 0) < (side.theirScore ?? 0) ? "L" : "T"} ${side.ourScore ?? 0}–${side.theirScore ?? 0}`;
+        for (const s of followers) {
+          if (!s.notify_results) continue;
+          // Claim even when old so it never fires later; send only if recent.
+          if ((await claimSend(s.endpoint, m.id, "result")) && recent) {
+            if (await sendPush(s, { title: `${x.team.number} ${x.team.teamName ?? ""}`.trim(), body, url, tag: `r${m.id}` })) stats.sent++;
+          }
+        }
+      }
+
+      // Next match within the window.
+      const next = x.matches.find((m) => !matchStarted(m));
+      if (next && x.eta) {
+        const mins = Math.round((new Date(x.eta).getTime() - now) / 60_000);
+        if (mins <= NEXT_WINDOW_MIN && mins >= -2) {
+          const body = `${matchLabel(next)} · ~${thTime(x.eta)} · ${next.field ?? ""}${x.ahead != null ? ` · อีก ${x.ahead} คิว` : ""}`;
+          for (const s of followers) {
+            if (!s.notify_next) continue;
+            if (await claimSend(s.endpoint, next.id, "next")) {
+              if (await sendPush(s, { title: `${x.team.number} แข่งอีก ~${Math.max(0, mins)} นาที`, body, url, tag: `n${next.id}` })) stats.sent++;
+            }
+          }
+        }
+      }
+    }
+  }
+  return stats;
+}
+
+export type { PushSubRow };

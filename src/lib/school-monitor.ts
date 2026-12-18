@@ -101,7 +101,7 @@ const playOrder = (a: Match, b: Match) =>
   (a.instance ?? 0) - (b.instance ?? 0) ||
   a.matchnum - b.matchnum;
 
-async function loadRoster(): Promise<SchoolTeam[]> {
+export async function loadRoster(): Promise<SchoolTeam[]> {
   const lists = await Promise.all(
     SCHOOL_PREFIXES.map(async ({ program, prefixes }) => {
       const def = findProgram(program)!;
