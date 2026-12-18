@@ -122,11 +122,12 @@ export function getSchoolEvents(fresh = false): Promise<SchoolEventsResponse> {
 
     const byEvent = new Map<number, SchoolEventItem>();
     await mapWithConcurrency(active, 4, async (t) => {
-      const events = await getTeamEvents(
-        t.id,
-        seasonByProgram.get(t.program)!,
-        fresh ? 0 : 60 * 60,
-      ).catch(() => [] as EventRef[]);
+      const seasonId = seasonByProgram.get(t.program)!;
+      // A fresh read that fails (rate limit / timeout) falls back to the
+      // cached list — never drop a team from its event because of a blip.
+      const events = await getTeamEvents(t.id, seasonId, fresh ? 0 : 60 * 60)
+        .catch(() => getTeamEvents(t.id, seasonId))
+        .catch(() => [] as EventRef[]);
       for (const e of events) {
         const item = byEvent.get(e.id) ?? {
           event: toInfo(e),

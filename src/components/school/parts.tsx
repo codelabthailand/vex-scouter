@@ -4,12 +4,12 @@ import { cn } from "@/lib/utils";
 import type { ProgramCode } from "@/lib/robotevents/programs";
 import { SCHOOL_PROGRAMS } from "@/lib/school";
 
-/** Pulsing red dot = live. */
+/** Pulsing dot = live; takes the surrounding text colour (red text → red dot, white on a red pill). */
 export function LiveDot() {
   return (
     <span className="relative flex h-2.5 w-2.5 shrink-0">
-      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
-      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
+      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-60" />
+      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-current" />
     </span>
   );
 }

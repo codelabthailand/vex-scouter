@@ -15,7 +15,7 @@ export function Flag({ country, className }: { country: string | null | undefine
       alt={country ?? code}
       title={country ?? undefined}
       loading="lazy"
-      className={cn("inline-block h-3.5 w-[1.3125rem] shrink-0 rounded-[2px] object-cover", className)}
+      className={cn("inline-block h-3.5 w-[1.3125rem] shrink-0 rounded-[2px] object-cover ring-1 ring-white", className)}
     />
   );
 }
