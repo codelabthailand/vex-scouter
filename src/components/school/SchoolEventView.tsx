@@ -183,12 +183,6 @@ export function SchoolEventView({
                   </b>
                 </span>
               ))}
-            <Link
-              href={`/events/${data.event.id}?program=${data.program}&season=${data.seasonId}`}
-              className="ml-auto whitespace-nowrap text-primary hover:underline"
-            >
-              {t.fullEvent}
-            </Link>
           </div>
 
           {!single && <EventTabs value={tab} onChange={setTab} t={t} />}
