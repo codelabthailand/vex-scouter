@@ -70,7 +70,7 @@ export function SchoolTeamView({
     <PullToRefresh onRefresh={refresh}>
       <div data-program={program}>
       <AppHeader
-        back
+        back={`/monitor/${eventId}?track=${encodeURIComponent(number)}`}
         action={
           <button
             type="button"

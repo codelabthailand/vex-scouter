@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronRight, Star } from "lucide-react";
-import { FilterPills } from "@/components/ui/filter-pills";
+import { Switch } from "@/components/ui/switch";
 import { AppHeader } from "@/components/AppHeader";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TeamChip } from "@/components/TeamChip";
@@ -135,18 +135,21 @@ export function FavoritesView() {
   return (
     <PullToRefresh onRefresh={() => loadLive(items, events)}>
       <div className="space-y-4">
-        <AppHeader title={t.favorites} />
+        <AppHeader
+          title={t.favorites}
+          action={
+            mounted && items.length > 0 ? (
+              // Live-only toggle (owner: just a switch, top right).
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+                <span className={liveOnly ? "text-primary" : "text-muted-foreground"}>
+                  {t.live} <span className="font-mono tabular-nums">{liveCount}</span>
+                </span>
+                <Switch checked={liveOnly} onChange={setLiveOnly} />
+              </label>
+            ) : undefined
+          }
+        />
         {mounted && !items.length && <EmptyState icon={<Star className="h-8 w-8" />} title={t.favoritesEmpty} />}
-        {mounted && items.length > 0 && (
-          <FilterPills<boolean>
-            options={[
-              { value: false, label: t.all, count: items.length },
-              { value: true, label: t.live, count: liveCount },
-            ]}
-            value={liveOnly}
-            onChange={setLiveOnly}
-          />
-        )}
         {mounted && liveOnly && !groups.length && (
           <p className="py-8 text-center text-sm text-muted-foreground">{t.noLiveFavorites}</p>
         )}

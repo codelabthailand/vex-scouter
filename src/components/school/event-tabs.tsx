@@ -175,7 +175,7 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
             key={`${r.divisionId}:${r.teamId}`}
             data-our-row={ourIds.has(r.teamId) ? "" : undefined}
             className={cn(
-              "flex items-center gap-2 rounded-md border px-1.5 py-1.5 text-sm",
+              "flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border px-1.5 py-1.5 text-sm",
               ourIds.has(r.teamId) ? "state-active" : "border-transparent",
             )}
           >
@@ -192,6 +192,26 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
                 {t.played} <span className="font-mono tabular-nums">{r.played}/{r.total}</span>
               </span>
             </span>
+            {/* Our rows (V5): the tie-breakers behind the rank — WP, then AP, then SP. */}
+            {!coop && ourIds.has(r.teamId) && (
+              <span className="basis-full text-[11px] text-muted-foreground">
+                <span className={cn("inline-block", rankCol)} />
+                <span className="ml-2">
+                  {(
+                    [
+                      ["WP", r.wp],
+                      ["AP", r.ap],
+                      ["SP", r.sp],
+                    ] as const
+                  ).map(([k, v], i) => (
+                    <span key={k}>
+                      {i > 0 && " · "}
+                      {k} <span className="font-mono tabular-nums text-foreground">{v ?? "—"}</span>
+                    </span>
+                  ))}
+                </span>
+              </span>
+            )}
           </li>
         ))}
       </ul>

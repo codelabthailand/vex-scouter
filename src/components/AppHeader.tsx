@@ -9,7 +9,9 @@ import { useSwipe } from "@/hooks/useSwipe";
  * Phone-app screen header (use with <AppShell bare>): sticky, back chevron,
  * title of what you're looking at (event name, team…), optional subtitle and
  * a right-side action. Swipe in from the left edge = back, like iOS.
- * `back` = a path, or true for history back; omit on a root screen.
+ * `back` = the parent screen's path (owner: back goes UP the screen tree,
+ * never through history — tab memory can restore a deep page whose history
+ * belongs to another tab). Omit on a root screen.
  */
 export function AppHeader({
   title,
@@ -20,16 +22,13 @@ export function AppHeader({
 }: {
   title: React.ReactNode;
   subtitle?: React.ReactNode;
-  back?: string | true;
+  back?: string;
   action?: React.ReactNode;
   className?: string;
 }) {
   const router = useRouter();
   const goBack = () => {
-    if (back === true) {
-      if (window.history.length > 1) router.back();
-      else router.push("/monitor");
-    } else if (back) router.push(back);
+    if (back) router.push(back);
   };
   useSwipe({ onRight: goBack }, { edge: true, enabled: !!back });
 

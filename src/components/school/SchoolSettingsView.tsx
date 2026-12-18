@@ -19,7 +19,7 @@ export function SchoolSettingsView() {
   const { settings, update } = useMonitorSettings();
   return (
     <div className="space-y-5">
-      <AppHeader back title={t.settings} />
+      <AppHeader back="/monitor" title={t.settings} />
 
       <Section title={t.welcomeTeams} hint={t.welcomeTeamsHint}>
         <TeamPicker />

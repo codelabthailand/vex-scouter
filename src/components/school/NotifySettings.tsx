@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bell, BellOff } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
 import { useMonitorSettings } from "@/lib/monitor-settings";
 import { useMonitorText } from "@/lib/i18n/monitor";
 import { useFavorites } from "@/lib/favorites";
@@ -86,23 +86,7 @@ export function NotifySettings() {
       ).map(([k, label]) => (
         <label key={k} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-sm">
           <span>{label}</span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.notify[k]}
-            onClick={() => setPref(k, !settings.notify[k])}
-            className={cn(
-              "relative h-6 w-11 shrink-0 rounded-full transition-colors",
-              settings.notify[k] ? "bg-primary" : "bg-muted",
-            )}
-          >
-            <span
-              className={cn(
-                "absolute left-0 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform",
-                settings.notify[k] ? "translate-x-5" : "translate-x-0.5",
-              )}
-            />
-          </button>
+          <Switch checked={settings.notify[k]} onChange={(v) => setPref(k, v)} />
         </label>
       ))}
     </div>
