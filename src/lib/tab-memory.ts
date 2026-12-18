@@ -1,0 +1,70 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { isNavItemActive, type NavItem } from "@/lib/nav";
+
+/*
+ * App-style bottom tabs: each tab remembers the last screen you were on
+ * (per visit — sessionStorage). Tapping another tab returns to its last
+ * screen; tapping the tab you're already on goes back to its root.
+ * The highlighted tab is the one you tapped, even when its screens live
+ * under another tab's path (e.g. an event opened from "Teams").
+ */
+
+const KEY = "vex-scout:tab-memory";
+type Memory = { current: string | null; paths: Record<string, string> };
+
+function read(): Memory {
+  try {
+    const raw = window.sessionStorage.getItem(KEY);
+    return raw ? (JSON.parse(raw) as Memory) : { current: null, paths: {} };
+  } catch {
+    return { current: null, paths: {} };
+  }
+}
+function write(m: Memory) {
+  try {
+    window.sessionStorage.setItem(KEY, JSON.stringify(m));
+  } catch {
+    // private mode — tabs just behave like plain links
+  }
+}
+
+export function useTabMemory(tabs: NavItem[], pathname: string) {
+  const [mem, setMem] = useState<Memory>({ current: null, paths: {} });
+
+  // Every navigation: decide the owning tab, remember its last screen.
+  useEffect(() => {
+    const m = read();
+    const root = tabs.find((t) => t.href === pathname);
+    const owner =
+      root?.href ??
+      (m.current && tabs.some((t) => t.href === m.current) ? m.current : null) ??
+      tabs.find((t) => isNavItemActive(t, pathname))?.href ??
+      null;
+    if (owner) {
+      m.current = owner;
+      m.paths[owner] = pathname + window.location.search;
+    }
+    write(m);
+    const id = requestAnimationFrame(() => setMem(m));
+    return () => cancelAnimationFrame(id);
+  }, [pathname, tabs]);
+
+  /** Where a tab button goes: its root if already active, else its last screen. */
+  const hrefFor = useCallback(
+    (tab: NavItem) => (tab.href === mem.current ? tab.href : (mem.paths[tab.href] ?? tab.href)),
+    [mem],
+  );
+  /** Call on tap so the destination screen is owned by this tab. */
+  const select = useCallback((tab: NavItem) => {
+    const m = read();
+    m.current = tab.href;
+    write(m);
+  }, []);
+  const isActive = useCallback(
+    (tab: NavItem) => (mem.current ? mem.current === tab.href : isNavItemActive(tab, pathname)),
+    [mem, pathname],
+  );
+  return { hrefFor, select, isActive };
+}

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTabMemory } from "@/lib/tab-memory";
 import { useEffect, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -115,6 +116,8 @@ function TopBar() {
 
 function BottomTabBar() {
   const pathname = usePathname();
+  // Each tab remembers its last screen; tapping the active tab → its root.
+  const tabs = useTabMemory(PRIMARY_NAV, pathname);
   const eventsHref = useEventsHref(pathname);
   return (
     <nav
@@ -127,13 +130,15 @@ function BottomTabBar() {
       <div className="mx-auto flex w-full max-w-2xl items-stretch justify-around gap-1 px-2 py-1.5">
         {PRIMARY_NAV.map((item) => {
           // Events tab points at the user's current/last league when known.
-          const overrideHref = item.href === "/" ? eventsHref : undefined;
+          const overrideHref = item.href === "/" ? eventsHref : tabs.hrefFor(item);
           return (
             <TabLink
               key={item.href}
               item={item}
               pathname={pathname}
               overrideHref={overrideHref}
+              active={tabs.isActive(item)}
+              onSelect={() => tabs.select(item)}
             />
           );
         })}
@@ -170,16 +175,21 @@ function TabLink({
   item,
   pathname,
   overrideHref,
+  active: activeProp,
+  onSelect,
 }: {
   item: NavItem;
   pathname: string;
   overrideHref?: string;
+  active?: boolean;
+  onSelect?: () => void;
 }) {
-  const active = isNavItemActive(item, pathname);
+  const active = activeProp ?? isNavItemActive(item, pathname);
   const Icon = item.icon;
   return (
     <Link
       href={overrideHref ?? item.href}
+      onClick={onSelect}
       aria-current={active ? "page" : undefined}
       className={cn(
         "group relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 transition-colors",
