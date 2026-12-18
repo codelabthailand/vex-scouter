@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "VEX Hub",
     short_name: "VEX Hub",
     description: "Live monitor for VEX teams — next match, queue, scores and alerts.",
-    start_url: "/school",
+    start_url: "/monitor",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

@@ -28,7 +28,7 @@ export function AppHeader({
   const goBack = () => {
     if (back === true) {
       if (window.history.length > 1) router.back();
-      else router.push("/school");
+      else router.push("/monitor");
     } else if (back) router.push(back);
   };
   useSwipe({ onRight: goBack }, { edge: true, enabled: !!back });

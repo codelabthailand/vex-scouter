@@ -105,7 +105,7 @@ export function SchoolEventsView() {
                 <EventRow
                   key={e.event.id}
                   item={e}
-                  href={`/school/${e.event.id}?track=${e.teams.map((x) => encodeURIComponent(x.number)).join(",")}`}
+                  href={`/monitor/${e.event.id}?track=${e.teams.map((x) => encodeURIComponent(x.number)).join(",")}`}
                   t={t}
                 />
               )}
@@ -179,7 +179,7 @@ export function EventRow({
   return (
     <li data-program={item.program}>
       <Link
-        href={href ?? (mine ? `/school/${event.id}?mine=1` : `/school/${event.id}`)}
+        href={href ?? (mine ? `/monitor/${event.id}?mine=1` : `/monitor/${event.id}`)}
         className={cn(
           "flex items-center gap-2 rounded-lg border px-3 py-2.5 transition-colors",
           timing === "live" && "state-active border-2",

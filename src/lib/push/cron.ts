@@ -65,7 +65,7 @@ export async function runPushCron(now = Date.now()) {
       const k = key(x.team.number, detail.program);
       const followers = subs.filter((s) => (s.teams ?? []).some((t) => key(t.number, t.program) === k));
       if (!followers.length) continue;
-      const url = `/school/${eventId}/team/${encodeURIComponent(x.team.number)}?program=${detail.program}`;
+      const url = `/monitor/${eventId}/team/${encodeURIComponent(x.team.number)}?program=${detail.program}`;
 
       // Results: every scored match not pushed yet (recent ones only).
       for (const m of x.matches) {

@@ -15,14 +15,14 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       tag: d.tag,
-      data: { url: d.url || "/school" },
+      data: { url: d.url || "/monitor" },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "/school";
+  const url = (event.notification.data && event.notification.data.url) || "/monitor";
   event.waitUntil(
     (async () => {
       const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

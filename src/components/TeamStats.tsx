@@ -17,7 +17,7 @@ import type { Match } from "@/lib/robotevents/schemas";
 /*
  * Central "open a team's stats".
  *   • In an event (coach monitor): navigate to the team SCREEN
- *     /school/<event>/team/<number> — real back / swipe-back, title = team.
+ *     /monitor/<event>/team/<number> — real back / swipe-back, title = team.
  *   • Anywhere else: the dialog (stack; back / swipe right pops).
  * Both render <TeamStatsBody>: "This event" (every match, W/L, queue/ETA)
  * and "Season" (profile). Mounted once in the root layout.
@@ -43,7 +43,7 @@ export function useOpenTeamStats() {
 export function teamScreenHref(t: TeamStatsTarget): string {
   const qs = new URLSearchParams({ program: t.program });
   if (t.seasonId) qs.set("season", String(t.seasonId));
-  return `/school/${t.eventId}/team/${encodeURIComponent(t.number)}?${qs.toString()}`;
+  return `/monitor/${t.eventId}/team/${encodeURIComponent(t.number)}?${qs.toString()}`;
 }
 
 export function TeamStatsProvider({ children }: { children: React.ReactNode }) {

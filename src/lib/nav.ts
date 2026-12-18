@@ -33,7 +33,7 @@ export const PRIMARY_NAV: NavItem[] = [
     activeFor: ["/events", "/scout", "/iq", "/v5"],
   },
   // Live monitor of your favorite teams' events.
-  { href: "/school", label: "Monitor", icon: Activity },
+  { href: "/monitor", label: "Monitor", icon: Activity },
   { href: "/watching", label: "Favorites", icon: Star },
   { href: "/profile", label: "My Team", icon: User },
 ];

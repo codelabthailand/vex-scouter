@@ -21,7 +21,7 @@ export function WelcomeView() {
 
   const finish = () => {
     update({ onboarded: true });
-    router.replace("/school");
+    router.replace("/monitor");
   };
 
   return (

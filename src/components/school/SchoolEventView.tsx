@@ -122,7 +122,7 @@ export function SchoolEventView({
     <PullToRefresh onRefresh={() => load(true)}>
     <div className="space-y-3" data-program={data?.program}>
       <AppHeader
-        back="/school"
+        back="/monitor"
         title={data?.event.name ?? t.loadingEvent}
         subtitle={
           data && (
@@ -212,7 +212,7 @@ export function SchoolEventView({
                 title={t.allMatches(single.matches.length)}
                 queue={single.ahead != null ? { ahead: single.ahead, eta: single.eta, nowLabel: single.nowLabel } : null}
               />
-              <Link href={`/school/${data.event.id}`} className="inline-block text-sm text-primary hover:underline">
+              <Link href={`/monitor/${data.event.id}`} className="inline-block text-sm text-primary hover:underline">
                 {t.seeAllTeams}
               </Link>
             </div>
