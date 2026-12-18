@@ -107,6 +107,7 @@ const th = {
   guideTitle: "ค่าต่าง ๆ หมายถึงอะไร",
   guideUse: "ใช้ทำอะไร:",
   guideLink: "อ่านคำอธิบายค่าต่าง ๆ",
+  openRobotEvents: "เปิดหน้างานบน RobotEvents (ดู Agenda)",
   sortRank: "อันดับ",
   sortBy: "เรียง:",
   metricHint: {
@@ -298,6 +299,7 @@ const en: typeof th = {
   guideTitle: "What the numbers mean",
   guideUse: "Use it to:",
   guideLink: "What do these numbers mean?",
+  openRobotEvents: "Open the event on RobotEvents (Agenda)",
   sortRank: "Rank",
   sortBy: "Sort:",
   metricHint: {

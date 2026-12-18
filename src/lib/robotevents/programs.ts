@@ -11,6 +11,8 @@ export type ProgramDef = {
   id: number;
   label: string;
   grades: GradeLevel[];
+  /** Path segment of the program's event pages on robotevents.com. */
+  slug: string;
 };
 
 export const PROGRAMS: ProgramDef[] = [
@@ -19,24 +21,28 @@ export const PROGRAMS: ProgramDef[] = [
     id: 1,
     label: "VEX V5 Robotics Competition",
     grades: ["Middle School", "High School"],
+    slug: "vex-robotics-competition",
   },
   {
     code: "VIQRC",
     id: 41,
     label: "VEX IQ Robotics Competition",
     grades: ["Elementary School", "Middle School"],
+    slug: "vex-iq-competition",
   },
   {
     code: "VURC",
     id: 4,
     label: "VEX U Robotics Competition",
     grades: ["College"],
+    slug: "college-competition",
   },
   {
     code: "VAIRC",
     id: 57,
     label: "VEX AI Robotics Competition",
     grades: ["High School", "College"],
+    slug: "vex-ai-competition",
   },
 ];
 
@@ -105,4 +111,10 @@ export function findDivision(
 ): DivisionOption | undefined {
   const key = `${program.toUpperCase()}:${grade}`;
   return DIVISION_OPTIONS.find((d) => d.key === key);
+}
+
+/** Public RobotEvents page of an event (has the Agenda tab the API lacks). */
+export function eventPageUrl(code: ProgramCode, sku: string | null | undefined): string | null {
+  const slug = PROGRAMS.find((p) => p.code === code)?.slug;
+  return sku && slug ? `https://www.robotevents.com/robot-competitions/${slug}/${sku}.html` : null;
 }
