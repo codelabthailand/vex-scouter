@@ -284,6 +284,7 @@ export function getSchoolEvent(
     for (const t of eventTeams) {
       teamNames[String(t.id)] = {
         avg: avgById.get(t.id) ?? null,
+        org: t.organization ?? null,
         number: t.number,
         name: t.team_name ?? null,
         country: t.location?.country ?? null,

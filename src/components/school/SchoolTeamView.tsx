@@ -95,7 +95,8 @@ export function SchoolTeamView({
           </button>
         }
         title={<TeamChip team={selfRef(target, roster)} variant="plain" />}
-        subtitle={cached?.event.name}
+        // School first (owner): who the team is, then where it plays.
+        subtitle={[selfRef(target, roster).org, cached?.event.name].filter(Boolean).join(" · ") || undefined}
       />
       <Link
         href={`/monitor/${eventId}?track=${encodeURIComponent(number)}&tab=matches`}

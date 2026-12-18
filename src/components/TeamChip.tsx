@@ -16,6 +16,8 @@ export type TeamRef = {
   record?: { w: number; l: number; t: number } | null;
   /** IQ average qualification score at the current event (IQ has no W-L-T). */
   avg?: number | null;
+  /** School / organization (team screen header; not drawn in the chip). */
+  org?: string | null;
 };
 
 /**

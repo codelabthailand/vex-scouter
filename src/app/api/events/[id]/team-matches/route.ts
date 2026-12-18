@@ -56,6 +56,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
         rank?: number | null;
         record?: { w: number; l: number; t: number } | null;
         avg?: number | null;
+        org?: string | null;
       }
     > = {};
     // Baseline: alliance team.name is the team number (roster may be missing).
@@ -64,7 +65,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
         for (const x of a.teams ?? [])
           if (x.team.name) teamInfo[String(x.team.id)] = { number: x.team.name, name: null };
     for (const t of data.teams) {
-      teamInfo[String(t.id)] = { number: t.number, name: t.team_name ?? null, country: t.location?.country ?? null };
+      teamInfo[String(t.id)] = {
+        number: t.number,
+        name: t.team_name ?? null,
+        country: t.location?.country ?? null,
+        org: t.organization ?? null,
+      };
     }
     // Rank (+ V5 W/L/T) of every team in this team's division.
     const divisionId = matches.find((m) => m.division?.id)?.division?.id;

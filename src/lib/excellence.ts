@@ -1,17 +1,19 @@
 import type { SchoolEventDetail } from "@/lib/school";
 
 /*
- * Excellence Award performance gate (RECF Judged Award Descriptions &
- * Criteria v1.0, 09/02/2026 — was 40%, now 50%):
- *   top 50% of alliance (qualification) match rankings,
- *   top 50% of overall solo (Robot Skills) rankings,
- *   top 50% of solo coding (programming skills) rankings with a score > 0.
- * 50% rounds UP (25 teams → 13). One Excellence Award = all teams together;
- * two grade-specific Excellence Awards = compare within the grade only.
- * Notebook / interview / judged nominations can't be seen in data.
+ * Excellence Award performance gate — VEX / Global Robotics & Science
+ * Foundation "Award Descriptions" (library.globalrobotics.org, updated
+ * 16 Dec 2026; RECF is no longer the source for VEX events):
+ *   finishes in the top 40% of teams in
+ *   Qualification Rankings, Robot Skills Rankings, and Autonomous Coding
+ *   Skills Rankings (coding: with a score above zero);
+ *   final rankings — eliminations/finals don't count.
+ * The page gives no rounding rule or team count: we use every team at the
+ * event (or the grade when the event has grade-specific Excellence Awards)
+ * and round UP. Notebook / interview / other judged awards aren't in data.
  */
 
-export const EXCELLENCE_SHARE = 0.5;
+export const EXCELLENCE_SHARE = 0.4;
 
 export type Gate = {
   /** Our position in the comparison group (null = not ranked yet). */
