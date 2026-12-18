@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
+import Link from "next/link";
+import { useMonitorText } from "@/lib/i18n/monitor";
 import { Star } from "lucide-react";
 import { useWatchlist } from "@/lib/watchlist";
 import { prefetchFavStats } from "@/lib/fav-stats";
@@ -37,6 +39,7 @@ export function SchoolTeamView({
     );
     return () => cancelAnimationFrame(id);
   }, [eventId]);
+  const { t } = useMonitorText();
   const [roster, setRoster] = useState<Record<string, TeamRef>>({});
   const { has, toggle } = useWatchlist();
   const starred = has(number, program);
@@ -85,6 +88,12 @@ export function SchoolTeamView({
         title={<TeamChip team={selfRef(target, roster)} variant="plain" />}
         subtitle={cached?.event.name}
       />
+      <Link
+        href={`/school/${eventId}?track=${encodeURIComponent(number)}`}
+        className="mb-3 inline-block text-sm text-primary hover:underline"
+      >
+        {t.wholeEvent} →
+      </Link>
       <TeamStatsBody key={`${number}:${rev}`} target={target} onRoster={setRoster} />
       </div>
     </PullToRefresh>

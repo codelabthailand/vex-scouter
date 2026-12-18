@@ -13,7 +13,9 @@ import type { ProgramCode } from "@/lib/robotevents/programs";
 import { mapWithConcurrency } from "@/lib/robotevents/pool";
 import type { SchoolEventDetail, SchoolEventItem } from "@/lib/school";
 import { fmtRange, matchStarted } from "@/lib/school-match";
-import { favKey, prefetchFavStats, readFavStats, type FavEntry } from "@/lib/fav-stats";
+import { favKey, prefetchFavStats, readFavLive, readFavStats, writeFavLive, type FavEntry, type FavLive } from "@/lib/fav-stats";
+import { Skeleton } from "@/components/ui/skeleton";
+import { teamScreenHref } from "@/components/TeamStats";
 import { useNow } from "@/hooks/useNow";
 import { cn } from "@/lib/utils";
 import { EventStats, NextFacts } from "./match-parts";
@@ -41,7 +43,7 @@ export function FavoritesView() {
   const items = useMemo(() => (mounted ? stored : []), [mounted, stored]);
 
   const [events, setEvents] = useState<Record<string, FavEntry>>({});
-  const [live, setLive] = useState<Record<string, SchoolEventDetail>>({});
+  const [live, setLive] = useState<Record<string, FavLive>>({});
 
   const groups = useMemo(() => {
     const m = new Map<string, WatchedTeam[]>();
@@ -69,7 +71,12 @@ export function FavoritesView() {
         const d = (await r.json()) as SchoolEventDetail;
         setLive((cur) => {
           const next = { ...cur };
-          for (const it of list) if (numbers.includes(it.teamNumber)) next[favKey(it.program, it.teamNumber)] = d;
+          for (const it of list) {
+            if (!numbers.includes(it.teamNumber)) continue;
+            const x = d.teams.find((tt) => tt.team.number.toUpperCase() === it.teamNumber.toUpperCase());
+            if (x) next[favKey(it.program, it.teamNumber)] = { at: Date.now(), x, ref: d.teamNames[String(x.team.id)] };
+          }
+          writeFavLive({ ...readFavLive(), ...next });
           return next;
         });
       } catch {
@@ -83,7 +90,11 @@ export function FavoritesView() {
     if (!mounted) return;
     let off = false;
     const storedEvents = readFavStats();
-    const id = requestAnimationFrame(() => setEvents(storedEvents));
+    const storedLive = readFavLive();
+    const id = requestAnimationFrame(() => {
+      setEvents(storedEvents);
+      setLive(storedLive);
+    });
     void (async () => {
       const fresh: Record<string, FavEntry> = { ...storedEvents };
       await mapWithConcurrency(items, 2, async (it) => {
@@ -122,9 +133,10 @@ export function FavoritesView() {
                   <FavoriteRow
                     key={k}
                     it={it}
+                    loading={!events[k]}
                     current={currentOf(k)}
                     pastCount={(events[k]?.events ?? []).filter((e) => e.timing === "past").length}
-                    detail={live[k]}
+                    live={currentOf(k)?.timing === "live" ? live[k] : undefined}
                     t={t}
                   />
                 );
@@ -139,22 +151,28 @@ export function FavoritesView() {
 
 function FavoriteRow({
   it,
+  loading,
   current,
   pastCount,
-  detail,
+  live,
   t,
 }: {
   it: WatchedTeam;
+  /** Nothing stored yet for this team → skeleton while it loads. */
+  loading: boolean;
   current: SchoolEventItem | undefined;
   pastCount: number;
-  detail: SchoolEventDetail | undefined;
+  live: FavLive | undefined;
   t: MonitorText;
 }) {
   const now = useNow();
-  const x = detail?.teams.find((tt) => tt.team.number.toUpperCase() === it.teamNumber.toUpperCase());
-  const ref = x ? detail?.teamNames[String(x.team.id)] : undefined;
+  const x = live?.x;
+  const ref = live?.ref;
   const next = x?.matches.find((m) => !matchStarted(m)) ?? null;
-  const eventHref = current ? `/school/${current.event.id}?track=${encodeURIComponent(it.teamNumber)}` : null;
+  // Single-team screen for this event (not the whole-school event view).
+  const eventHref = current
+    ? teamScreenHref({ number: it.teamNumber, program: it.program, eventId: current.event.id })
+    : null;
 
   return (
     <li className="space-y-2 rounded-lg border border-border bg-card px-3 py-2">
@@ -178,6 +196,13 @@ function FavoriteRow({
         </div>
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </Link>
+
+      {loading && (
+        <div className="space-y-1.5">
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-8 w-full" />
+        </div>
+      )}
 
       {current && eventHref && (
         <Link

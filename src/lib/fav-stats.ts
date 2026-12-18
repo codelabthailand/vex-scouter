@@ -44,3 +44,18 @@ export function prefetchFavStats(program: string, number: string, force = false)
   inflight.set(k, p);
   return p;
 }
+
+/* Live snapshot per favorite (the team's row at its live event + its chip
+   ref) — painted instantly next time, then refreshed. */
+const LIVE_KEY = "vex-scout:fav-live";
+export type FavLive = {
+  at: number;
+  x: import("@/lib/school").TeamAtEvent;
+  ref: import("@/components/TeamChip").TeamRef | undefined;
+};
+export function readFavLive(): Record<string, FavLive> {
+  return readLocal<Record<string, FavLive>>(LIVE_KEY) ?? {};
+}
+export function writeFavLive(map: Record<string, FavLive>) {
+  writeLocal(LIVE_KEY, map);
+}

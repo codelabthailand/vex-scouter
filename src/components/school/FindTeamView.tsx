@@ -11,6 +11,7 @@ import { useMonitorText } from "@/lib/i18n/monitor";
 import { readLocal, writeLocal } from "@/lib/school-match";
 import type { TeamSearchResult } from "@/app/api/school/team-search/route";
 import { EventGroups, EventRow } from "./SchoolEventsView";
+import { teamScreenHref } from "@/components/TeamStats";
 import { ProgramLogo } from "./parts";
 
 const RECENT_KEY = "vex-scout:recent-teams";
@@ -19,7 +20,7 @@ const RECENT_KEY = "vex-scout:recent-teams";
  * "Teams" tab: type any team number (no league to pick — IQ/V5 is found
  * automatically) → its events this season (live first). Tapping an event
  * opens the same live event screen as the school monitor, following that
- * team. Recent searches stay on this device.
+ * team — opens that team's single-team screen. Recent searches stay here.
  */
 export function FindTeamView() {
   const { t } = useMonitorText();
@@ -117,7 +118,7 @@ export function FindTeamView() {
       {loading && <LoadingState size="md" label={t.loading} />}
       {error && <ErrorAlert message={error} size="md" />}
 
-      {results?.map(({ team, events }) => (
+      {results?.map(({ team, events, seasonId }) => (
         <section key={`${team.program}:${team.id}`} className="space-y-2" data-program={team.program}>
           <div className="flex items-center gap-2">
             <ProgramLogo program={team.program} className="h-6" />
@@ -132,7 +133,7 @@ export function FindTeamView() {
                 <EventRow
                   key={e.event.id}
                   item={e}
-                  href={`/school/${e.event.id}?track=${encodeURIComponent(team.number)}`}
+                  href={teamScreenHref({ number: team.number, program: team.program, seasonId, eventId: e.event.id })}
                   t={t}
                 />
               )}
