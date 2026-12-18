@@ -9,7 +9,7 @@ export default function SchoolPage() {
     <AppShell maxWidth="5xl">
       <PageHeader
         title={`${SCHOOL_NAME} teams`}
-        subtitle="Every team of our school — season stats, awards and upcoming events."
+        subtitle="Live monitor — next match, field, partners and last score for every team."
       />
       <SchoolView />
     </AppShell>

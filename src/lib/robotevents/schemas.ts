@@ -94,6 +94,7 @@ export const RankingSchema = z.object({
   ap: z.number().nullable().optional(),
   sp: z.number().nullable().optional(),
   awp: z.number().nullable().optional(),
+  average_points: z.number().nullable().optional(),
 });
 export type Ranking = z.infer<typeof RankingSchema>;
 
@@ -127,6 +128,7 @@ export const MatchSchema = z.object({
   scheduled: z.string().nullable().optional(),
   started: z.string().nullable().optional(),
   scored: z.boolean().optional(),
+  field: z.string().nullable().optional(),
   alliances: z.array(MatchAllianceSchema),
   name: z.string().nullable().optional(),
 });
