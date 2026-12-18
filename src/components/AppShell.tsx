@@ -43,25 +43,30 @@ type MaxWidth = keyof typeof MAX_WIDTHS;
 export function AppShell({
   children,
   maxWidth = "7xl",
+  bare = false,
 }: {
   children: React.ReactNode;
   maxWidth?: MaxWidth;
+  /** Phone-app screen: no brand top bar / footer — the page draws its own
+   *  sticky AppHeader (back · title · action). */
+  bare?: boolean;
 }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <TopBar />
+      {!bare && <TopBar />}
       {/* Wrapper holds main + footer so pb-24 clears the fixed BottomTabBar
           for the LAST in-flow element on the page (the footer). */}
       <div className="pb-24">
         <main
           className={cn(
-            "mx-auto w-full px-4 py-6 sm:px-6 sm:py-8",
+            "mx-auto w-full px-4",
+            bare ? "pb-6" : "py-6 sm:px-6 sm:py-8",
             MAX_WIDTHS[maxWidth],
           )}
         >
           {children}
         </main>
-        <Footer />
+        {!bare && <Footer />}
       </div>
       <BottomTabBar />
     </div>

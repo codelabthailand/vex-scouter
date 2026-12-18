@@ -11,7 +11,7 @@ import { findCurrentSeason } from "@/lib/robotevents/season";
 import { findProgram, type ProgramCode } from "@/lib/robotevents/programs";
 import { mapWithConcurrency } from "@/lib/robotevents/pool";
 import type { EventRef, Match, Ranking, Skill } from "@/lib/robotevents/schemas";
-import { matchLabel, matchStarted, summarizeSkills } from "@/lib/school-match";
+import { divisionDelay, matchLabel, matchStarted, queueFor, summarizeSkills } from "@/lib/school-match";
 import {
   SCHOOL_PREFIXES,
   expandPrefix,
@@ -197,10 +197,7 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
       const last = started.sort(
         (a, b) => new Date(a.started!).getTime() - new Date(b.started!).getTime(),
       ).at(-1);
-      const delayMin =
-        last?.scheduled && last.started
-          ? Math.round((new Date(last.started).getTime() - new Date(last.scheduled).getTime()) / 60_000)
-          : null;
+      const delayMin = divisionDelay(arr);
       return {
         id: d.id,
         name: d.name,
@@ -217,23 +214,9 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
         .sort(playOrder);
       const divisionId = mine[0]?.division?.id ?? null;
       const next = mine.find((m) => !matchStarted(m));
-      let ahead: number | null = null;
-      let eta: string | null = null;
-      if (next) {
-        // Count from the match the field is on now — earlier matches that
-        // never got a "started" stamp (no-shows) must not inflate the queue.
-        const div = byDivision.get(next.division?.id ?? 0) ?? [];
-        const idx = div.indexOf(next);
-        let cur = -1;
-        div.forEach((m, i) => {
-          if (i < idx && m.started) cur = i;
-        });
-        ahead = div.slice(cur + 1, idx).filter((m) => !matchStarted(m)).length;
-        const delay = divisions.find((d) => d.id === next.division?.id)?.delayMin ?? 0;
-        if (next.scheduled) {
-          eta = new Date(new Date(next.scheduled).getTime() + Math.max(0, delay) * 60_000).toISOString();
-        }
-      }
+      const q = next ? queueFor(matches, next) : null;
+      const ahead = q?.ahead ?? null;
+      const eta = q?.eta ?? null;
       const r = rankings.find((x) => x.team.id === team.id);
       return {
         team,
@@ -264,16 +247,27 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
           if (x.team.name) teamNames[String(x.team.id)] = { number: x.team.name };
     Object.assign(teamNames, lastNames.get(eventId) ?? {});
     const rankById = new Map(rankings.map((r) => [r.team.id, r.rank]));
+    // V5 W/L/T per team (IQ teamwork has no win/loss).
+    const recordById = new Map(
+      item.program === "V5RC"
+        ? rankings.map((r) => [r.team.id, { w: r.wins ?? 0, l: r.losses ?? 0, t: r.ties ?? 0 }])
+        : [],
+    );
     for (const t of eventTeams) {
       teamNames[String(t.id)] = {
         number: t.number,
         name: t.team_name ?? null,
         country: t.location?.country ?? null,
         rank: rankById.get(t.id) ?? null,
+        record: recordById.get(t.id) ?? null,
       };
     }
     if (eventTeams.length) lastNames.set(eventId, teamNames);
-    else for (const [id, ref] of Object.entries(teamNames)) ref.rank ??= rankById.get(Number(id)) ?? null;
+    else
+      for (const [id, ref] of Object.entries(teamNames)) {
+        ref.rank ??= rankById.get(Number(id)) ?? null;
+        ref.record ??= recordById.get(Number(id)) ?? null;
+      }
 
     return {
       generatedAt: Date.now(),

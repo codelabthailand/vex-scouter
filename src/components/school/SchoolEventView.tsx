@@ -2,29 +2,24 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Clock, Hourglass, MapPin, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorAlert } from "@/components/ui/error-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
-import { cn } from "@/lib/utils";
 import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
 import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
 import {
   fmtRange,
   fmtTime,
-  fmtUntil,
   matchLabel,
   matchStarted,
   readLocal,
   writeLocal,
 } from "@/lib/school-match";
-import { LiveDot, ProgramLogo } from "./parts";
-import { EventStats, MatchList, MatchScope, Result, Teams } from "./match-parts";
-import { useSwipe } from "@/hooks/useSwipe";
+import { LiveDot, ProgramLogo, RefreshButton } from "./parts";
+import { AppHeader } from "@/components/AppHeader";
+import { EventStats, MatchList, MatchScope, NextFacts, PlayedAt, Result, Teams } from "./match-parts";
 
 const REFRESH_MS = 30_000;
 
@@ -44,9 +39,6 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const router = useRouter();
-  // App-style: swipe in from the left edge = back to the event list.
-  useSwipe({ onRight: () => router.push("/school") }, { edge: true });
 
   const load = useCallback(
     async (fresh: boolean) => {
@@ -102,24 +94,25 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
   const single = team && teams.length === 1 ? teams[0] : null;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" asChild>
-          <Link href="/school">
-            <ArrowLeft className="h-4 w-4" /> {t.events}
-          </Link>
-        </Button>
-        <div className="flex items-center gap-2">
-          {data && (
-            <span className="text-xs text-muted-foreground">
-              {t.updated} {fmtTime(new Date(data.generatedAt).toISOString(), t.locale)}
+    <div className="space-y-3">
+      <AppHeader
+        back="/school"
+        title={data?.event.name ?? t.loadingEvent}
+        subtitle={
+          data && (
+            <span className="inline-flex items-center gap-1.5">
+              {live && (
+                <span className="inline-flex items-center gap-1 font-semibold text-primary">
+                  <LiveDot /> {t.live}
+                </span>
+              )}
+              {fmtRange(data.event.start, data.event.end, t.locale)}
+              {data.event.city && ` · ${data.event.city}`}
             </span>
-          )}
-          <Button variant="outline" onClick={() => void load(true)} disabled={loading}>
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} /> {t.refresh}
-          </Button>
-        </div>
-      </div>
+          )
+        }
+        action={<RefreshButton loading={loading} onClick={() => void load(true)} label={t.refresh} />}
+      />
 
       {error && !data && <ErrorAlert message={error} size="md" />}
       {!data && !error && <LoadingState size="md" label={t.loadingEvent} />}
@@ -134,33 +127,29 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
             names: data.teamNames,
           }}
         >
-          {/* Phone: logo on top, text full width below. */}
-          <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-start">
-            <ProgramLogo program={data.program} className="h-9 shrink-0 self-start" />
-            <div className="min-w-0 flex-1">
-              <h1 className="text-base font-semibold leading-snug">{data.event.name}</h1>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-                {live && (
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
-                    <LiveDot /> {t.live}
-                  </span>
-                )}
-                <span>{fmtRange(data.event.start, data.event.end, t.locale)}</span>
-                {data.event.city && <span>· {data.event.city}</span>}
-                <Link
-                  href={`/events/${data.event.id}?program=${data.program}&season=${data.seasonId}`}
-                  className="text-primary hover:underline"
-                >
-                  {t.fullEvent}
-                </Link>
-              </div>
-            </div>
-          </section>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <ProgramLogo program={data.program} className="h-6" />
+            <span>
+              {t.updated} {fmtTime(new Date(data.generatedAt).toISOString(), t.locale)}
+            </span>
+            <Link
+              href={`/events/${data.event.id}?program=${data.program}&season=${data.seasonId}`}
+              className="ml-auto text-primary hover:underline"
+            >
+              {t.fullEvent}
+            </Link>
+          </div>
 
           {single ? (
             <div className="space-y-3">
               <TeamCard x={single} data={data} now={now} t={t} />
-              <MatchList matches={single.matches} teamId={single.team.id} t={t} title={t.allMatches(single.matches.length)} />
+              <MatchList
+                matches={single.matches}
+                teamId={single.team.id}
+                t={t}
+                title={t.allMatches(single.matches.length)}
+                queue={single.ahead != null ? { ahead: single.ahead, eta: single.eta } : null}
+              />
               <Link href={`/school/${data.event.id}`} className="inline-block text-sm text-primary hover:underline">
                 {t.seeAllTeams}
               </Link>
@@ -199,11 +188,12 @@ function TeamCard({
     name: team.teamName,
     country: team.country,
     rank: rank?.rank ?? null,
+    record: team.program === "V5RC" && rank ? { w: rank.wins ?? 0, l: rank.losses ?? 0, t: rank.ties ?? 0 } : null,
   };
 
   return (
     <article className="flex flex-col rounded-lg border border-border bg-card">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/60 px-3 py-2">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-t-lg border-b border-border/60 bg-muted/50 px-3 py-2">
         <TeamChip
           team={self}
           className="text-base"
@@ -243,50 +233,9 @@ function NextBlock({
   now: number;
   t: MonitorText;
 }) {
-  const ahead = x.ahead;
-  const late =
-    x.eta && match.scheduled
-      ? Math.round((new Date(x.eta).getTime() - new Date(match.scheduled).getTime()) / 60_000)
-      : 0;
-  const until = fmtUntil(x.eta ?? match.scheduled, now, t);
-
   return (
-    <div
-      className={cn(
-        "rounded-md border px-3 py-2",
-        "state-active",
-      )}
-    >
-      {/* One row of icon facts: match · time · field · queue. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="fact">{matchLabel(match)}</span>
-        <span className="inline-flex items-center gap-1" aria-label={t.next}>
-          <Clock className="h-4 w-4 text-primary" />
-          {late >= 3 && (
-            <span className="text-sm text-muted-foreground line-through">{fmtTime(match.scheduled, t.locale)}</span>
-          )}
-          <span className="fact">
-            {late >= 3 ? "~" : ""}
-            {fmtTime(late >= 3 ? x.eta : match.scheduled, t.locale)}
-          </span>
-        </span>
-        {match.field && (
-          <span className="inline-flex items-center gap-1 font-semibold">
-            <MapPin className="h-4 w-4 text-primary" /> {match.field}
-          </span>
-        )}
-        {ahead != null &&
-          (ahead === 0 ? (
-            <span className="rounded bg-primary px-1.5 py-0.5 text-sm font-bold text-primary-foreground">
-              {t.upNext}
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 font-semibold">
-              <Hourglass className="h-4 w-4 text-primary" /> {t.matchesAhead(ahead)}
-            </span>
-          ))}
-        {until && <span className="font-semibold text-primary">{until}</span>}
-      </div>
+    <div className="state-active rounded-md border px-3 py-2">
+      <NextFacts match={match} queue={x.ahead != null ? { ahead: x.ahead, eta: x.eta } : null} now={now} t={t} />
       <Teams match={match} teamId={x.team.id} t={t} />
     </div>
   );
@@ -306,6 +255,7 @@ function LastBlock({
       <div className="flex items-center gap-x-3">
         <span className="text-xs font-semibold text-muted-foreground">{t.last}</span>
         <span className="fact">{matchLabel(match)}</span>
+        <PlayedAt match={match} t={t} />
         <span className="ml-auto">
           <Result match={match} teamId={teamId} t={t} />
         </span>

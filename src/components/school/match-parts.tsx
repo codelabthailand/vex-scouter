@@ -1,13 +1,14 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { Handshake, ListChecks, Swords, Trophy, TrendingUp, Zap } from "lucide-react";
+import { Clock, Handshake, Hourglass, MapPin, Swords } from "lucide-react";
+import { useNow } from "@/hooks/useNow";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
 import { cn } from "@/lib/utils";
 import { otherAlliance, toAlliance } from "@/lib/alliance";
 import type { MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
-import { fmtTime, isCoop, matchLabel, matchStarted, sideOf } from "@/lib/school-match";
+import { fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, sideOf } from "@/lib/school-match";
 
 /*
  * Match building blocks shared by the coach monitor and the team-stats
@@ -141,18 +142,88 @@ export function Teams({ match, teamId, t }: { match: Match; teamId: number; t: M
   );
 }
 
+/** When a played match actually ran (started, else scheduled) + "N min ago". */
+export function PlayedAt({ match, t }: { match: Match; t: MonitorText }) {
+  const now = useNow();
+  const at = match.started ?? match.scheduled;
+  if (!at) return null;
+  const ago = fmtUntil(at, now, t);
+  return (
+    <span className="inline-flex items-center gap-1 text-muted-foreground">
+      <Clock className="h-4 w-4" />
+      <span className="fact">{fmtTime(at, t.locale)}</span>
+      {ago && <span className="text-sm">{ago}</span>}
+    </span>
+  );
+}
+
+/**
+ * THE "next match" fact row (monitor card + team dialog): match · time
+ * (scheduled struck through + ~ETA when the field runs late) · field ·
+ * queue ("UP NEXT" / "N ahead") · countdown. Queue comes from queueFor().
+ */
+export function NextFacts({
+  match,
+  queue,
+  now,
+  t,
+}: {
+  match: Match;
+  queue: { ahead: number; eta: string | null } | null;
+  now: number;
+  t: MonitorText;
+}) {
+  const eta = queue?.eta ?? null;
+  const late =
+    eta && match.scheduled ? Math.round((new Date(eta).getTime() - new Date(match.scheduled).getTime()) / 60_000) : 0;
+  const until = fmtUntil(eta ?? match.scheduled, now, t);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="fact">{matchLabel(match)}</span>
+      <span className="inline-flex items-center gap-1" aria-label={t.next}>
+        <Clock className="h-4 w-4 text-primary" />
+        {late >= 3 && (
+          <span className="text-sm text-muted-foreground line-through">{fmtTime(match.scheduled, t.locale)}</span>
+        )}
+        <span className="fact">
+          {late >= 3 ? "~" : ""}
+          {fmtTime(late >= 3 ? eta : match.scheduled, t.locale)}
+        </span>
+      </span>
+      {match.field && (
+        <span className="inline-flex items-center gap-1 font-semibold">
+          <MapPin className="h-4 w-4 text-primary" /> {match.field}
+        </span>
+      )}
+      {queue &&
+        (queue.ahead === 0 ? (
+          <span className="rounded bg-primary px-1.5 py-0.5 text-sm font-bold text-primary-foreground">{t.upNext}</span>
+        ) : (
+          <span className="inline-flex items-center gap-1 font-semibold">
+            <Hourglass className="h-4 w-4 text-primary" /> {t.matchesAhead(queue.ahead)}
+          </span>
+        ))}
+      {until && <span className="font-semibold text-primary">{until}</span>}
+    </div>
+  );
+}
+
 /** Every match of one team, in play order: next = active, played = grey. */
 export function MatchList({
   matches,
   teamId,
   t,
   title,
+  queue,
 }: {
   matches: Match[];
   teamId: number;
   t: MonitorText;
   title?: React.ReactNode;
+  /** Queue/ETA of the next match (queueFor) — shown on that row. */
+  queue?: { ahead: number; eta: string | null } | null;
 }) {
+  const now = useNow();
   if (!matches.length) return null;
   const nextId = matches.find((m) => !matchStarted(m))?.id;
   return (
@@ -168,12 +239,16 @@ export function MatchList({
               matchStarted(m) && m.id !== nextId && "bg-muted/20",
             )}
           >
-            <div className="flex items-center gap-x-3 text-sm">
-              <span className="fact">{matchLabel(m)}</span>
-              <span className="text-muted-foreground">{fmtTime(m.scheduled, t.locale)}</span>
-              {m.field && <span className="truncate text-muted-foreground">{m.field}</span>}
-              <span className="ml-auto">{matchStarted(m) && <Result match={m} teamId={teamId} t={t} />}</span>
-            </div>
+            {m.id === nextId ? (
+              <NextFacts match={m} queue={queue ?? null} now={now} t={t} />
+            ) : (
+              <div className="flex items-center gap-x-3 text-sm">
+                <span className="fact">{matchLabel(m)}</span>
+                <span className="text-muted-foreground">{fmtTime(m.started ?? m.scheduled, t.locale)}</span>
+                {m.field && <span className="truncate text-muted-foreground">{m.field}</span>}
+                <span className="ml-auto">{matchStarted(m) && <Result match={m} teamId={teamId} t={t} />}</span>
+              </div>
+            )}
             <Teams match={m} teamId={teamId} t={t} />
           </li>
         ))}
@@ -188,23 +263,6 @@ export function MatchList({
  * V5: won · lost · tied · played. IQ (no win/loss): avg · best · played.
  * Both: skills total (tries).
  */
-function StatItem({
-  icon: Icon,
-  label,
-  children,
-}: {
-  icon?: React.ComponentType<{ className?: string }>;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap" aria-label={label}>
-      {Icon && <Icon className="h-4 w-4 text-muted-foreground" />}
-      {children}
-    </span>
-  );
-}
-
 export function EventStats({
   matches,
   teamId,
@@ -221,37 +279,30 @@ export function EventStats({
   const scored = matches.filter(isScored);
   const coop = matches.length ? matches.some(isCoop) : false;
   const pts = scored.map((m) => sideOf(m, teamId).ourScore ?? 0);
-  const o = scored.map((m) => outcomeOf(m, teamId));
-  const count = (x: Outcome) => o.filter((y) => y === x).length;
+  // W/L/T lives in the TeamChip (shared). Word first, then the value; columns split by a thin bar.
+  const items: { key: string; label: string; value: React.ReactNode; tone?: string }[] = coop
+    ? [
+        { key: "avg", label: t.avg, value: pts.length ? (pts.reduce((a, b) => a + b, 0) / pts.length).toFixed(1) : "—" },
+        { key: "best", label: t.best, value: pts.length ? Math.max(...pts) : "—" },
+      ]
+    : [];
+  items.push({ key: "played", label: t.played, value: `${scored.length}/${matches.length}` });
+  items.push({
+    key: "skills",
+    label: t.skills,
+    value: skills ? `${skills.total} (${t.skillsTries(skills.attempts)})` : "—",
+  });
   return (
-    <div className={cn("fact flex flex-wrap items-center gap-x-3 gap-y-0.5", className)}>
-      {coop ? (
-        <>
-          <StatItem icon={TrendingUp} label={t.avg}>
-            {pts.length ? (pts.reduce((a, b) => a + b, 0) / pts.length).toFixed(1) : "—"}
-          </StatItem>
-          <StatItem icon={Trophy} label={t.best}>{pts.length ? Math.max(...pts) : "—"}</StatItem>
-        </>
-      ) : (
-        <StatItem label={`${t.wins} / ${t.losses} / ${t.ties}`}>
-          <span className="text-green-500">{count("win")}{t.win}</span>
-          <span className="text-alliance-red">{count("loss")}{t.loss}</span>
-          {count("tie") > 0 && <span>{count("tie")}{t.tie}</span>}
-        </StatItem>
-      )}
-      <StatItem icon={ListChecks} label={t.played}>
-        {scored.length}/{matches.length}
-      </StatItem>
-      <StatItem icon={Zap} label={t.skills}>
-        {skills ? (
-          <>
-            {skills.total}
-            <span className="font-sans font-normal text-muted-foreground">×{skills.attempts}</span>
-          </>
-        ) : (
-          "—"
-        )}
-      </StatItem>
+    <div className={cn("flex flex-wrap items-center gap-y-0.5", className)}>
+      {items.map((c, i) => (
+        <span
+          key={c.key}
+          className={cn("whitespace-nowrap px-2.5", i === 0 ? "pl-0" : "border-l border-border")}
+        >
+          <span className={cn("text-muted-foreground", c.tone)}>{c.label}</span>{" "}
+          <b className={cn("fact", c.tone)}>{c.value}</b>
+        </span>
+      ))}
     </div>
   );
 }

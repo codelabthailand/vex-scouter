@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getEventSkills, getEventTeams, getTeamMatchesAtEvent } from "@/lib/robotevents/events";
-import { summarizeSkills } from "@/lib/school-match";
+import { getEvent, getEventMatches, getEventSkills, getEventTeams, getTeamMatchesAtEvent } from "@/lib/robotevents/events";
+import { matchStarted, playOrder, queueFor, summarizeSkills } from "@/lib/school-match";
 import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findProgram } from "@/lib/robotevents/programs";
 
@@ -61,7 +61,15 @@ export async function GET(
       teamInfo[String(t.id)] = { number: t.number, name: t.team_name ?? null, country: t.location?.country ?? null };
     }
     const skills = summarizeSkills(eventSkills.filter((k) => k.team.id === teamId));
-    return NextResponse.json({ teamId, matches, teamInfo, skills });
+    // Queue / ETA for the next match — same rule as the coach monitor.
+    const next = [...matches].sort(playOrder).find((m) => !matchStarted(m));
+    let queue = null;
+    if (next) {
+      const event = await getEvent(eventId).catch(() => null);
+      const all = event ? await getEventMatches(event, 30).catch(() => []) : [];
+      if (all.length) queue = { matchId: next.id, ...queueFor(all, next) };
+    }
+    return NextResponse.json({ teamId, matches, teamInfo, skills, queue });
   } catch (err) {
     return NextResponse.json(
       { error: (err as Error).message },

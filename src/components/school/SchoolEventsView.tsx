@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronRight, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/AppShell";
+import { ChevronRight } from "lucide-react";
+import { AppHeader } from "@/components/AppHeader";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorAlert } from "@/components/ui/error-alert";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -16,7 +15,7 @@ import {
   type SchoolEventsResponse,
 } from "@/lib/school";
 import { fmtRange, fmtTime, readLocal, writeLocal } from "@/lib/school-match";
-import { LiveDot, ProgramTabs } from "./parts";
+import { LiveDot, ProgramTabs, RefreshButton } from "./parts";
 import { useSwipe } from "@/hooks/useSwipe";
 import { TeamChip } from "@/components/TeamChip";
 import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
@@ -125,20 +124,12 @@ export function SchoolEventsView() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t.title} subtitle={t.subtitle} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <ProgramTabs value={program} onChange={pick} counts={counts} />
-        <div className="flex items-center gap-2">
-          {data && (
-            <span className="text-xs text-muted-foreground">
-              {t.updated} {fmtTime(new Date(data.generatedAt).toISOString(), t.locale)}
-            </span>
-          )}
-          <Button variant="outline" onClick={() => void load(true)} disabled={loading}>
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} /> {t.refresh}
-          </Button>
-        </div>
-      </div>
+      <AppHeader
+        title={t.title}
+        subtitle={data ? `${t.updated} ${fmtTime(new Date(data.generatedAt).toISOString(), t.locale)}` : undefined}
+        action={<RefreshButton loading={loading} onClick={() => void load(true)} label={t.refresh} />}
+      />
+      <ProgramTabs value={program} onChange={pick} counts={counts} />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border border-border bg-card p-1">

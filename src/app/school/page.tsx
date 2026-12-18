@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export default function SchoolPage() {
   return (
-    <AppShell maxWidth="app">
+    <AppShell maxWidth="app" bare>
       <SchoolEventsView />
     </AppShell>
   );

@@ -11,6 +11,8 @@ export type TeamRef = {
   country?: string | null;
   /** Rank at the current event, when known. */
   rank?: number | null;
+  /** V5 win/loss/tie at the current event (IQ has none). */
+  record?: { w: number; l: number; t: number } | null;
 };
 
 /**
@@ -68,9 +70,11 @@ export function TeamChip({
       <Flag country={team.country} />
       <span className="shrink-0 font-mono text-sm font-semibold">{team.number}</span>
       {team.name && <span className={cn("min-w-0 truncate text-xs", ALLIANCE_CHIP_SUB[alliance])}>{team.name}</span>}
-      {team.rank != null && (
+{(team.rank != null || team.record) && (
         <span className="rank-badge">
-          #{team.rank}
+          {team.rank != null && `#${team.rank}`}
+          {team.rank != null && team.record && " · "}
+          {team.record && `${team.record.w}/${team.record.l}/${team.record.t}`}
         </span>
       )}
     </Tag>

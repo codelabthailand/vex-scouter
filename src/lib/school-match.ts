@@ -132,3 +132,43 @@ export function summarizeSkills(rows: Skill[]): {
     rank: ranks.length ? Math.min(...ranks) : null,
   };
 }
+
+export const playOrder = (a: Match, b: Match) =>
+  new Date(a.scheduled ?? 0).getTime() - new Date(b.scheduled ?? 0).getTime() ||
+  a.round - b.round ||
+  (a.instance ?? 0) - (b.instance ?? 0) ||
+  a.matchnum - b.matchnum;
+
+/** Field delay in one division: last started match vs its scheduled time. */
+export function divisionDelay(divisionMatches: Match[]): number | null {
+  const last = divisionMatches
+    .filter((m) => m.started)
+    .sort((a, b) => new Date(a.started!).getTime() - new Date(b.started!).getTime())
+    .at(-1);
+  return last?.scheduled && last.started
+    ? Math.round((new Date(last.started).getTime() - new Date(last.scheduled).getTime()) / 60_000)
+    : null;
+}
+
+export type Queue = { ahead: number; eta: string | null; delayMin: number | null };
+
+/**
+ * THE queue/ETA rule (monitor cards + team dialog): matches still to start
+ * between the one the field is on now and ours, and our scheduled time pushed
+ * by the division's current delay. Earlier matches never stamped "started"
+ * (no-shows) don't inflate the queue.
+ */
+export function queueFor(allMatches: Match[], next: Match): Queue {
+  const div = allMatches.filter((m) => (m.division?.id ?? 0) === (next.division?.id ?? 0)).sort(playOrder);
+  const idx = div.findIndex((m) => m.id === next.id);
+  let cur = -1;
+  div.forEach((m, i) => {
+    if (i < idx && m.started) cur = i;
+  });
+  const ahead = idx < 0 ? 0 : div.slice(cur + 1, idx).filter((m) => !matchStarted(m)).length;
+  const delayMin = divisionDelay(div);
+  const eta = next.scheduled
+    ? new Date(new Date(next.scheduled).getTime() + Math.max(0, delayMin ?? 0) * 60_000).toISOString()
+    : null;
+  return { ahead, eta, delayMin };
+}
