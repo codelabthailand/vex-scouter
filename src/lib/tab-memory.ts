@@ -60,8 +60,15 @@ export function useTabMemory(tabs: NavItem[], pathname: string, otherPages: NavI
 
   /** Where a tab button goes: its root if already active, else its last screen. */
   const hrefFor = useCallback(
-    (tab: NavItem) => (tab.href === mem.current ? tab.href : (mem.paths[tab.href] ?? tab.href)),
-    [mem],
+    (tab: NavItem) => {
+      if (tab.href === mem.current) return tab.href;
+      const last = mem.paths[tab.href];
+      // Never send a tab back into a More page (stale memory from before).
+      const lastPath = last?.split("?")[0] ?? "";
+      if (!last || otherPages.some((t) => isNavItemActive(t, lastPath))) return tab.href;
+      return last;
+    },
+    [mem, otherPages],
   );
   /** Call on tap so the destination screen is owned by this tab. */
   const select = useCallback((tab: NavItem) => {
