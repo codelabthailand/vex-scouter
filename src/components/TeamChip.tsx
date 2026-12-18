@@ -66,7 +66,7 @@ export function TeamChip({
         "inline-flex min-w-0 max-w-full items-center gap-1.5 text-left",
         variant === "chip" ? ["rounded-md border px-2 py-1", ALLIANCE_CHIP[alliance]] : "border-0 bg-transparent p-0",
         variant === "chip" && highlight && "ring-2 ring-primary/60",
-        clickable && "cursor-pointer transition-[filter] hover:brightness-110 hover:underline",
+        clickable && "cursor-pointer transition-[filter] hover:brightness-125",
         className,
       )}
     >

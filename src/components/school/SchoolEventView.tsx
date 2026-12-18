@@ -21,6 +21,8 @@ import { LiveDot, ProgramLogo } from "./parts";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { RankTable, SkillsTable, TimeView } from "./event-tabs";
 import { AppHeader } from "@/components/AppHeader";
+import { ChevronRight } from "lucide-react";
+import { teamScreenHref } from "@/components/TeamStats";
 import { cn } from "@/lib/utils";
 import { useMonitorSettings } from "@/lib/monitor-settings";
 import { EventStats, MatchList, MatchScope, NextFacts, PlayedAt, Result, Teams } from "./match-parts";
@@ -236,19 +238,17 @@ function TeamCard({
 
   return (
     <article className="accent-card flex flex-col overflow-hidden rounded-lg border bg-card">
-      <header className="accent-head flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
-        <TeamChip
-          team={self}
-          className="text-base"
-          variant="plain"
-          program={team.program}
-          seasonId={data.seasonId}
-          eventId={data.event.id}
-          eventName={data.event.name}
-          eventNames={data.teamNames}
-        />
-        <EventStats matches={matches} teamId={team.id} skills={x.skills} t={t} />
-      </header>
+      {/* Whole header = one tap target → the team screen. */}
+      <Link
+        href={teamScreenHref({ number: team.number, program: team.program, seasonId: data.seasonId, eventId: data.event.id })}
+        className="accent-head flex items-center gap-2 px-3 py-2 transition-[filter] hover:brightness-110"
+      >
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+          <TeamChip team={self} className="text-base" variant="plain" />
+          <EventStats matches={matches} teamId={team.id} skills={x.skills} t={t} />
+        </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+      </Link>
 
       <div className="space-y-2 p-3">
         {next ? (
