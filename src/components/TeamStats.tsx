@@ -49,13 +49,27 @@ export function teamScreenHref(t: TeamStatsTarget, back?: string): string {
   return `/monitor/${t.eventId}/team/${encodeURIComponent(t.number)}?${qs.toString()}`;
 }
 
+/**
+ * Back target for a team opened from the screen we're on (owner: back must
+ * return to the exact screen — same followed teams, same tab — never to an
+ * event that "follows" the tapped team, which then showed a stranger's team
+ * as ours). Event screen → itself; team screen → its own back (one level up,
+ * so URLs don't nest). Anything else → the team screen's default.
+ */
+function backFromHere(): string | undefined {
+  const { pathname, search } = window.location;
+  if (/^\/monitor\/\d+$/.test(pathname)) return pathname + search;
+  if (/^\/monitor\/\d+\/team\//.test(pathname)) return new URLSearchParams(search).get("back") ?? undefined;
+  return undefined;
+}
+
 export function TeamStatsProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [stack, setStack] = useState<TeamStatsTarget[]>([]);
   const open = useCallback(
     (t: TeamStatsTarget) => {
       if (t.eventId) {
-        router.push(teamScreenHref(t));
+        router.push(teamScreenHref(t, backFromHere()));
         return;
       }
       setStack((s) => (s.at(-1)?.number === t.number && s.at(-1)?.program === t.program ? s : [...s, t]));

@@ -60,6 +60,16 @@ export function SchoolEventView({
   );
   // "Our teams" has two views (owner): team cards, or every upcoming match by time.
   const [view, setView] = useState<OurView>(() => (initialTab === "time" ? "time" : "cards"));
+  // Keep the open tab in the URL (replace, no history entry) so back from a
+  // team screen lands on the same tab, e.g. Ranking.
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    const want = tab === "teams" ? (view === "time" ? "time" : null) : tab;
+    if (u.searchParams.get("tab") === want) return;
+    if (want) u.searchParams.set("tab", want);
+    else u.searchParams.delete("tab");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search);
+  }, [tab, view]);
   const { t } = useMonitorText();
   const cacheKey = `vex-scout:school-event:${eventId}:${track.join(",")}`;
   const [data, setData] = useState<SchoolEventDetail | null>(null);

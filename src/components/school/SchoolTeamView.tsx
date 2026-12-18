@@ -99,7 +99,7 @@ export function SchoolTeamView({
         subtitle={[selfRef(target, roster).org, cached?.event.name].filter(Boolean).join(" · ") || undefined}
       />
       <Link
-        href={`/monitor/${eventId}?track=${encodeURIComponent(number)}&tab=matches`}
+        href={wholeEventHref(eventId, number, back)}
         className="mb-3 inline-block text-sm text-primary hover:underline"
       >
         {t.wholeEvent} →
@@ -108,4 +108,20 @@ export function SchoolTeamView({
       </div>
     </PullToRefresh>
   );
+}
+
+/**
+ * "Whole event": came from this event's screen → that same screen (same
+ * followed teams) on the Matches tab; otherwise (search, Favorites, a shared
+ * link) → the event following this team.
+ */
+function wholeEventHref(eventId: number, number: string, back?: string): string {
+  if (back) {
+    const u = new URL(back, "http://x");
+    if (u.pathname === `/monitor/${eventId}`) {
+      u.searchParams.set("tab", "matches");
+      return u.pathname + u.search;
+    }
+  }
+  return `/monitor/${eventId}?track=${encodeURIComponent(number)}&tab=matches`;
 }
