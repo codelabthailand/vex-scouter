@@ -81,6 +81,8 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.577 0.245 27.325 / 0.3);
+  /* Accent for shared FormSelect / FloatingPanel (aoo-techstack). */
+  --ui-accent: var(--primary);
   /* Monitor states + results — one pair per theme mode (swap themes here). */
   --state-past: oklch(0.955 0.006 260);         /* played: cool grey fill */
   --state-past-rail: oklch(0.68 0.015 260);

@@ -113,4 +113,30 @@ export type SchoolEventDetail = {
   teams: TeamAtEvent[];
   /** id → number/name/country/rank for every team at the event (TeamChip). */
   teamNames: Record<string, import("@/components/TeamChip").TeamRef>;
+  /** Qualification rankings, every team (one list per division, rank order). */
+  rankings: RankRow[];
+  /** Skills standings, every team (best total first). */
+  skillsTable: SkillsRow[];
+};
+
+export type RankRow = {
+  teamId: number;
+  divisionId: number | null;
+  rank: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  wp: number | null;
+  ap: number | null;
+  sp: number | null;
+  avgPoints: number | null;
+};
+
+export type SkillsRow = {
+  teamId: number;
+  rank: number;
+  total: number;
+  driver: number | null;
+  programming: number | null;
+  attempts: number;
 };

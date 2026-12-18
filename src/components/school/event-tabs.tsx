@@ -1,0 +1,228 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Clock, MapPin } from "lucide-react";
+import { TeamChip } from "@/components/TeamChip";
+import { cn } from "@/lib/utils";
+import { toAlliance } from "@/lib/alliance";
+import { useNow } from "@/hooks/useNow";
+import type { MonitorText } from "@/lib/i18n/monitor";
+import type { Match } from "@/lib/robotevents/schemas";
+import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
+import { fmtDay, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
+import { refOf } from "./match-parts";
+
+/*
+ * Extra tabs of the event screen (owner: like the VEX Via app, inside the
+ * event — no more bottom-nav items):
+ *   TimeView   upcoming matches of OUR teams in time order (so none is missed)
+ *   RankTable  qualification rankings, all teams, ours highlighted
+ *   SkillsTable skills standings, all teams, ours highlighted
+ */
+
+type ChipCtx = { data: SchoolEventDetail };
+
+function ScopedChip({
+  id,
+  ctx,
+  alliance = "none",
+  highlight = false,
+}: {
+  id: number;
+  ctx: ChipCtx;
+  alliance?: "red" | "blue" | "none";
+  highlight?: boolean;
+}) {
+  const { data } = ctx;
+  return (
+    <TeamChip
+      team={refOf(data.teamNames, id)}
+      alliance={alliance}
+      highlight={highlight}
+      program={data.program}
+      seasonId={data.seasonId}
+      eventId={data.event.id}
+      eventName={data.event.name}
+      eventNames={data.teamNames}
+    />
+  );
+}
+
+/* ───────────── Time view ───────────── */
+
+/**
+ * "Don't miss a match": only matches NOT played yet, in time order —
+ * ETA (scheduled + the division's current delay) · match · field · our team
+ * (alliance colour) · countdown. The first row is the very next one.
+ */
+export function TimeView({ teams, data, t }: { teams: TeamAtEvent[]; data: SchoolEventDetail; t: MonitorText }) {
+  const now = useNow();
+  const rows = useMemo(() => {
+    const byId = new Map<number, { m: Match; ourIds: number[] }>();
+    for (const x of teams)
+      for (const m of x.matches) {
+        if (matchStarted(m)) continue;
+        const r = byId.get(m.id) ?? { m, ourIds: [] };
+        if (!r.ourIds.includes(x.team.id)) r.ourIds.push(x.team.id);
+        byId.set(m.id, r);
+      }
+    return [...byId.values()].sort((a, b) => playOrder(a.m, b.m));
+  }, [teams]);
+
+  const delayOf = (m: Match) => Math.max(0, data.divisions.find((d) => d.id === m.division?.id)?.delayMin ?? 0);
+  const ctx = { data };
+
+  if (!rows.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noMoreMatches}</div>;
+
+  return (
+    <ul className="space-y-1.5">
+      {rows.map(({ m, ourIds }, i) => {
+        const delay = delayOf(m);
+        const eta = m.scheduled ? new Date(new Date(m.scheduled).getTime() + delay * 60_000).toISOString() : null;
+        // Not today → show the day instead of a long "in 16:37 h" countdown.
+        const otherDay = !!eta && new Date(eta).toDateString() !== new Date(now).toDateString();
+        const until = otherDay ? fmtDay(eta, t.locale) : fmtUntil(eta, now, t);
+        const coop = isCoop(m);
+        return (
+          <li
+            key={m.id}
+            className={cn(
+              "flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md border px-3 py-2",
+              i === 0 ? "state-active" : "state-future",
+            )}
+          >
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3.5 w-3.5 text-primary" />
+              <span className="fact">
+                {delay >= 3 ? "~" : ""}
+                {fmtTime(eta, t.locale)}
+              </span>
+            </span>
+            <span className="fact">{matchLabel(m)}</span>
+            {m.field && (
+              <span className="inline-flex items-center gap-1 text-sm font-semibold">
+                <MapPin className="h-3.5 w-3.5 text-primary" />
+                {m.field}
+              </span>
+            )}
+            {until && (
+              <span className={cn("ml-auto text-sm font-semibold", otherDay ? "text-muted-foreground" : "text-primary")}>
+                {until}
+              </span>
+            )}
+            <div className="flex w-full flex-wrap gap-1.5">
+              {ourIds.map((id) => (
+                <ScopedChip key={id} id={id} ctx={ctx} alliance={coop ? "none" : toAlliance(sideOf(m, id).ourColor)} />
+              ))}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/* ───────────── Rankings ───────────── */
+
+function DivisionPicker({
+  data,
+  value,
+  onChange,
+}: {
+  data: SchoolEventDetail;
+  value: number | null;
+  onChange: (v: number) => void;
+}) {
+  const divs = data.divisions.filter((d) => d.total > 0);
+  if (divs.length < 2) return null;
+  return (
+    <div className="flex gap-1.5">
+      {divs.map((d) => (
+        <button
+          key={d.id}
+          type="button"
+          onClick={() => onChange(d.id)}
+          className={cn(
+            "rounded-full border px-3 py-1 text-sm font-semibold",
+            value === d.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground",
+          )}
+        >
+          {d.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds: Set<number>; t: MonitorText }) {
+  const coop = data.program === "VIQRC";
+  // Open on the division that has most of our teams.
+  const [div, setDiv] = useState<number | null>(() => {
+    const count = new Map<number, number>();
+    for (const r of data.rankings) if (ourIds.has(r.teamId) && r.divisionId != null)
+      count.set(r.divisionId, (count.get(r.divisionId) ?? 0) + 1);
+    return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? data.rankings[0]?.divisionId ?? null;
+  });
+  const rows = data.rankings.filter((r) => div == null || r.divisionId === div);
+  const ctx = { data };
+  if (!data.rankings.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noRankings}</div>;
+  return (
+    <div className="space-y-2">
+      <DivisionPicker data={data} value={div} onChange={setDiv} />
+      <ul className="space-y-1">
+        {rows.map((r) => (
+          <li
+            key={`${r.divisionId}:${r.teamId}`}
+            className={cn(
+              "flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm",
+              ourIds.has(r.teamId) ? "state-active" : "border-transparent",
+            )}
+          >
+            <span className="fact w-8 shrink-0 text-right">{r.rank}</span>
+            <span className="min-w-0 flex-1">
+              <ScopedChip id={r.teamId} ctx={ctx} />
+            </span>
+            <span className="fact shrink-0 text-muted-foreground">
+              {coop ? (r.avgPoints != null ? r.avgPoints.toFixed(1) : "—") : `${r.wins}-${r.losses}-${r.ties}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">{coop ? t.rankHintIQ : t.rankHintV5}</p>
+    </div>
+  );
+}
+
+/* ───────────── Skills ───────────── */
+
+export function SkillsTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds: Set<number>; t: MonitorText }) {
+  const ctx = { data };
+  if (!data.skillsTable.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noSkills}</div>;
+  return (
+    <div className="space-y-2">
+      <ul className="space-y-1">
+        {data.skillsTable.map((r) => (
+          <li
+            key={r.teamId}
+            className={cn(
+              "flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm",
+              ourIds.has(r.teamId) ? "state-active" : "border-transparent",
+            )}
+          >
+            <span className="fact w-8 shrink-0 text-right">{r.rank}</span>
+            <span className="min-w-0 flex-1">
+              <ScopedChip id={r.teamId} ctx={ctx} />
+            </span>
+            <span className="shrink-0 text-right">
+              <span className="fact block">{r.total}</span>
+              <span className="block text-[11px] text-muted-foreground">
+                D {r.driver ?? "—"} / P {r.programming ?? "—"} · ×{r.attempts}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">{t.skillsHint}</p>
+    </div>
+  );
+}

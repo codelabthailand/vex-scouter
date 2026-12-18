@@ -1,5 +1,6 @@
 "use client";
 
+import FormSelect from "@/components/ui/form-select";
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -532,20 +533,15 @@ export function RankingTable({
               of{" "}
               <span className="font-mono text-foreground">{sorted.length}</span>
             </span>
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value) as PageSizeOption);
+            <FormSelect
+              value={String(pageSize)}
+              onChange={(v) => {
+                setPageSize(Number(v) as PageSizeOption);
                 setPage(0);
               }}
-              className="h-9 rounded border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              {PAGE_SIZE_OPTIONS.map((n) => (
-                <option key={n} value={n}>
-                  {n} / page
-                </option>
-              ))}
-            </select>
+              options={PAGE_SIZE_OPTIONS.map((n) => ({ id: String(n), label: `${n} / page` }))}
+              size="sm"
+            />
           </div>
         ) : externalPaging ? (
           <span />

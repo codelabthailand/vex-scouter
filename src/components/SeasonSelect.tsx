@@ -1,5 +1,6 @@
 "use client";
 
+import FormSelect from "@/components/ui/form-select";
 import { useEffect, useState } from "react";
 
 const DEFAULT_VISIBLE = 2;
@@ -85,10 +86,10 @@ export function SeasonSelect({
       <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
         Season
       </span>
-      <select
-        value={value ?? ""}
-        onChange={(e) => {
-          const next = Number(e.target.value);
+      <FormSelect
+        value={value != null ? String(value) : ""}
+        onChange={(v) => {
+          const next = Number(v);
           if (next === SHOW_MORE_VALUE) {
             setExpanded(true);
             return;
@@ -96,19 +97,13 @@ export function SeasonSelect({
           onChange(next);
         }}
         disabled={loading || seasons.length === 0}
-        className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-      >
-        {loading && <option>Loading…</option>}
-        {!loading &&
-          visible.map((s) => (
-            <option key={s.id} value={s.id}>
-              {shortSeason(s.name)}
-            </option>
-          ))}
-        {!loading && showMore && (
-          <option value={SHOW_MORE_VALUE}>Show older seasons…</option>
-        )}
-      </select>
+        placeholder={loading ? "Loading…" : "Season"}
+        options={[
+          ...visible.map((s) => ({ id: String(s.id), label: shortSeason(s.name) })),
+          ...(showMore ? [{ id: String(SHOW_MORE_VALUE), label: "Show older seasons…" }] : []),
+        ]}
+        className="min-w-48"
+      />
     </label>
   );
 }

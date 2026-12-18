@@ -30,6 +30,8 @@ import {
   type SchoolEventsResponse,
   type SchoolTeam,
   type TeamAtEvent,
+  type RankRow,
+  type SkillsRow,
 } from "@/lib/school";
 
 /*
@@ -284,8 +286,43 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
         ref.record ??= recordById.get(Number(id)) ?? null;
       }
 
+    // Full standings for the Rankings / Skills tabs.
+    const rankRows: RankRow[] = rankings
+      .map((r) => ({
+        teamId: r.team.id,
+        divisionId: r.division?.id ?? null,
+        rank: r.rank,
+        wins: r.wins ?? 0,
+        losses: r.losses ?? 0,
+        ties: r.ties ?? 0,
+        wp: r.wp ?? null,
+        ap: r.ap ?? null,
+        sp: r.sp ?? null,
+        avgPoints: r.average_points ?? null,
+      }))
+      .sort((a, b) => (a.divisionId ?? 0) - (b.divisionId ?? 0) || a.rank - b.rank);
+    const byTeam = new Map<number, Skill[]>();
+    for (const k of skills) {
+      const arr = byTeam.get(k.team.id) ?? [];
+      arr.push(k);
+      byTeam.set(k.team.id, arr);
+    }
+    const skillsTable: SkillsRow[] = [...byTeam.entries()]
+      .map(([teamId, rows]) => ({ teamId, ...summarizeSkills(rows)! }))
+      .sort((a, b) => b.total - a.total || (a.rank ?? 999) - (b.rank ?? 999))
+      .map((r, i) => ({
+        teamId: r.teamId,
+        rank: r.rank ?? i + 1,
+        total: r.total,
+        driver: r.driver,
+        programming: r.programming,
+        attempts: r.attempts,
+      }));
+
     return {
       generatedAt: Date.now(),
+      rankings: rankRows,
+      skillsTable,
       event: toInfo(event),
       program: item.program,
       seasonId: season.id,

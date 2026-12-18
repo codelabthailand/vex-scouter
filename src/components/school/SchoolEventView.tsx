@@ -18,6 +18,7 @@ import {
   writeLocal,
 } from "@/lib/school-match";
 import { LiveDot, ProgramLogo, RefreshButton } from "./parts";
+import { RankTable, SkillsTable, TimeView } from "./event-tabs";
 import { AppHeader } from "@/components/AppHeader";
 import { cn } from "@/lib/utils";
 import { useMonitorSettings } from "@/lib/monitor-settings";
@@ -47,6 +48,7 @@ export function SchoolEventView({
   const { settings } = useMonitorSettings();
   // Quick filter: one of our teams at this event, or all (null).
   const [quick, setQuick] = useState<string | null>(null);
+  const [tab, setTab] = useState<EventTab>("teams");
   const { t } = useMonitorText();
   const cacheKey = `vex-scout:school-event:${eventId}`;
   const [data, setData] = useState<SchoolEventDetail | null>(null);
@@ -113,6 +115,7 @@ export function SchoolEventView({
     });
   }, [data, team, mine, settings.myTeams, quick]);
   const single = team && teams.length === 1 ? teams[0] : null;
+  const ourIds = useMemo(() => new Set((data?.teams ?? []).map((x) => x.team.id)), [data]);
 
   return (
     <div className="space-y-3">
@@ -161,7 +164,9 @@ export function SchoolEventView({
             </Link>
           </div>
 
-          {!single && (data.teams.length ?? 0) > 1 && (
+          {!single && <EventTabs value={tab} onChange={setTab} t={t} />}
+
+          {!single && (tab === "teams" || tab === "time") && (data.teams.length ?? 0) > 1 && (
             <QuickFilter
               teams={data.teams.map((x) => x.team.number).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))}
               value={quick}
@@ -170,7 +175,13 @@ export function SchoolEventView({
             />
           )}
 
-          {single ? (
+          {!single && tab === "time" ? (
+            <TimeView teams={teams} data={data} t={t} />
+          ) : !single && tab === "rank" ? (
+            <RankTable data={data} ourIds={ourIds} t={t} />
+          ) : !single && tab === "skills" ? (
+            <SkillsTable data={data} ourIds={ourIds} t={t} />
+          ) : single ? (
             <div className="space-y-3">
               <TeamCard x={single} data={data} now={now} t={t} />
               <MatchList
@@ -321,6 +332,36 @@ function QuickFilter({
       {teams.map((n) => (
         <button key={n} type="button" className={cn(chip(value === n), "fact")} onClick={() => onChange(n)}>
           {n}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+type EventTab = "teams" | "time" | "rank" | "skills";
+
+/** Our teams · Timeline · Rankings · Skills — the event screen's sections. */
+function EventTabs({ value, onChange, t }: { value: EventTab; onChange: (v: EventTab) => void; t: MonitorText }) {
+  const tabs: [EventTab, string][] = [
+    ["teams", t.tabTeams],
+    ["time", t.tabTime],
+    ["rank", t.tabRank],
+    ["skills", t.tabSkills],
+  ];
+  return (
+    <div className="grid grid-cols-4 rounded-lg border border-border bg-card p-1">
+      {tabs.map(([k, label]) => (
+        <button
+          key={k}
+          type="button"
+          onClick={() => onChange(k)}
+          aria-pressed={value === k}
+          className={cn(
+            "rounded-md px-1 py-1.5 text-sm font-medium",
+            value === k ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+          )}
+        >
+          {label}
         </button>
       ))}
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import FormSelect from "@/components/ui/form-select";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -77,12 +78,10 @@ export function RankingsView() {
           <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             League
           </span>
-          <select
+          <FormSelect
             value={division.key}
-            onChange={(e) => {
-              const next = DIVISION_OPTIONS.find(
-                (d) => d.key === e.target.value,
-              );
+            onChange={(v) => {
+              const next = DIVISION_OPTIONS.find((d) => d.key === v);
               if (next) {
                 setDivision(next);
                 setSeasonId(null);
@@ -90,14 +89,9 @@ export function RankingsView() {
                 setSearch("");
               }
             }}
-            className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {DIVISION_OPTIONS.map((d) => (
-              <option key={d.key} value={d.key}>
-                {d.label} — {d.grade}
-              </option>
-            ))}
-          </select>
+            options={DIVISION_OPTIONS.map((d) => ({ id: d.key, label: `${d.label} — ${d.grade}` }))}
+            className="min-w-56"
+          />
         </label>
         <SeasonSelect
           seasons={seasons}

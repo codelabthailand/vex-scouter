@@ -1,5 +1,6 @@
 "use client";
 
+import FormSelect from "@/components/ui/form-select";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -410,18 +411,15 @@ export function EventScoutView({
             <span className="font-semibold uppercase tracking-wide">
               Division
             </span>
-            <select
-              value={selectedDivisionId ?? ""}
-              onChange={(e) => setSelectedDivisionId(Number(e.target.value))}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {divisions.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                  {myDivisionId === d.id ? " (your team)" : ""}
-                </option>
-              ))}
-            </select>
+            <FormSelect
+              value={selectedDivisionId != null ? String(selectedDivisionId) : ""}
+              onChange={(v) => setSelectedDivisionId(Number(v))}
+              options={divisions.map((d) => ({
+                id: String(d.id),
+                label: `${d.name}${myDivisionId === d.id ? " (your team)" : ""}`,
+              }))}
+              size="sm"
+            />
           </label>
           {!hasDivisionAssignments ? (
             <span className="text-[11px] text-muted-foreground">
