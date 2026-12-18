@@ -166,7 +166,7 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
               </Link>
             </div>
           ) : teams.length ? (
-            <div className="grid gap-3 lg:grid-cols-2">
+            <div className="space-y-3">
               {teams.map((x) => (
                 <TeamCard key={x.team.id} x={x} data={data} now={now} t={t} />
               ))}
@@ -250,7 +250,7 @@ function TeamCard({
         )}
       </header>
 
-      <div className="space-y-2 p-3">
+      <div className="grid gap-2 p-3 md:grid-cols-2">
         {next ? (
           <NextBlock match={next} x={x} names={data.teamNames} now={now} t={t} />
         ) : (
@@ -432,11 +432,12 @@ function Teams({ match, teamId, names, t }: { match: Match; teamId: number; name
   );
 }
 
+/** Label column + chips column: wrapped chips stay aligned under the first. */
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
-      <span className="w-14 shrink-0 text-xs text-muted-foreground">{label}</span>
-      {children}
+    <div className="mt-1.5 grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-2">
+      <span className="pt-1.5 text-xs text-muted-foreground">{label}</span>
+      <div className="flex min-w-0 flex-wrap gap-1.5">{children}</div>
     </div>
   );
 }

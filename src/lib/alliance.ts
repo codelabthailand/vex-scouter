@@ -13,11 +13,18 @@ export function otherAlliance(a: Alliance): Alliance {
   return a === "red" ? "blue" : a === "blue" ? "red" : "none";
 }
 
-/** Tinted box/chip for a team on that side. */
+/** Solid chip for a team on that side (full background, owner's choice). */
 export const ALLIANCE_CHIP: Record<Alliance, string> = {
-  red: "border-alliance-red/40 bg-alliance-red/10",
-  blue: "border-alliance-blue/40 bg-alliance-blue/10",
-  none: "border-border bg-background",
+  red: "border-transparent bg-alliance-red text-white",
+  blue: "border-transparent bg-alliance-blue text-white",
+  none: "border-border bg-muted text-foreground",
+};
+
+/** Secondary text (team name) inside a chip of that side. */
+export const ALLIANCE_CHIP_SUB: Record<Alliance, string> = {
+  red: "text-white/80",
+  blue: "text-white/80",
+  none: "text-muted-foreground",
 };
 
 /** Text colour for a side label ("Red", "Blue"). */
