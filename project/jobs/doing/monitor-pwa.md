@@ -8,17 +8,18 @@
 
 - [x] Monitor/Teams/Favorites/Settings app, PWA, web push, cron-job.org — live at vex.codelabthailand.com, cron verified on production
 - [x] Monitor URL `/school` → `/monitor` + 308 redirect (faafdbd)
-- [ ] Push faafdbd (route rename) to codelabthailand/vex-scouter main — owner decides when
-- [ ] รอคุณแอม: rotate CRON_SECRET? (part of it was visible in a screenshot) → if yes: new value in Vercel env + cron-job.org URL
-- [ ] Stale July uncommitted changes in vex-scout (awards/compare/manual pages, AppShell.tsx, MyEventsFlow, TeamProfileView, CompareView/MyTeamMenu/my-team.ts untracked, nav.ts + globals.css extra hunks) — not from this work; decide commit or discard with the owner
-- [ ] Old pages Rankings/Scout/Compare use SQLite → broken on Vercel (hidden from menu); port to RobotEvents API or delete
-- [ ] Native `<select>` left in MyEventsFlow, CompareView, TeamProfileView → shared `components/ui/form-select.tsx`
+- [x] Push faafdbd + notes 4c30616 — pushed 2026-12-18, production /monitor 200, /school 308
+- [x] CRON_SECRET rotation — owner decided no (2026-12-18)
+- [x] Old SQLite pages + stale July edits + My Team tab deleted (owner chose delete; My Team = Favorites), deps @vercel/kv/better-sqlite3 removed, "/" → /monitor (f6235ad) — native selects went with them
+- [x] Single-team header rank + W/L/T from team-matches API; event cards one-line date/place + chips on one line; W/L above score and time under Q# on phones; side icons replace "คู่แข่ง" (f6235ad, next commit)
+- [ ] Push f6235ad + the played-row commit to codelabthailand/vex-scouter — owner decides when
+- [ ] รอคุณแอม: store finished match results in Supabase instead of re-querying RobotEvents? (owner idea 2026-12-18; Claude's answer in chat: Vercel Data Cache already shares past data — decide)
 
 ## Resume note
-Resume at: ask the owner whether to push faafdbd and whether to rotate CRON_SECRET.
+Resume at: owner decision on storing finished results in Supabase; otherwise only the push is left.
 ### State
-vex-scout working tree still holds stale July edits from another era (listed above) — never `git add -A`; stage only your hunks (blob trick). Typecheck clean at faafdbd.
+vex-scout working tree clean except notes. tsc + eslint clean. Old pages gone; /profile /scout etc. now 404.
 ### Gotchas
-Repo is PUBLIC — no secrets in notes or code. Dev server runs on 127.0.0.1:3000 (localhost hits HTTP 431).
+Repo is PUBLIC — no secrets. Owner uses the large font (html 17.5px): check phone layouts at 375px with it. Dev server on 127.0.0.1:3000.
 ### Read first
 [project/knowledge/monitor-app.md](../../knowledge/monitor-app.md)
