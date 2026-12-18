@@ -9,6 +9,7 @@ import { useNow } from "@/hooks/useNow";
 import type { MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
 import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
+import { FilterPills } from "@/components/ui/filter-pills";
 import { fmtRecord, fmtRelDay, rankColClass, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
 import { SkillsQuota, refOf } from "./match-parts";
 
@@ -144,21 +145,11 @@ function DivisionPicker({
   const divs = data.divisions.filter((d) => d.total > 0);
   if (divs.length < 2) return null;
   return (
-    <div className="flex gap-1.5">
-      {divs.map((d) => (
-        <button
-          key={d.id}
-          type="button"
-          onClick={() => onChange(d.id)}
-          className={cn(
-            "rounded-full border px-3 py-1 text-sm font-semibold",
-            value === d.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground",
-          )}
-        >
-          {d.name}
-        </button>
-      ))}
-    </div>
+    <FilterPills<number | null>
+      options={divs.map((d) => ({ value: d.id, label: d.name }))}
+      value={value}
+      onChange={(v) => v != null && onChange(v)}
+    />
   );
 }
 

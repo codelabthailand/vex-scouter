@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorAlert } from "@/components/ui/error-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
+import { FilterPills } from "@/components/ui/filter-pills";
 import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
 import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
 import {
@@ -305,22 +306,12 @@ function QuickFilter({
   onChange: (v: string | null) => void;
   allLabel: string;
 }) {
-  const chip = (on: boolean) =>
-    cn(
-      "shrink-0 rounded-full border px-3 py-1 text-sm font-semibold transition-colors",
-      on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground",
-    );
   return (
-    <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
-      <button type="button" className={chip(value === null)} onClick={() => onChange(null)}>
-        {allLabel}
-      </button>
-      {teams.map((n) => (
-        <button key={n} type="button" className={cn(chip(value === n), "fact")} onClick={() => onChange(n)}>
-          {n}
-        </button>
-      ))}
-    </div>
+    <FilterPills<string | null>
+      options={[{ value: null, label: allLabel }, ...teams.map((n) => ({ value: n, label: n, mono: true }))]}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronRight, Star } from "lucide-react";
+import { FilterPills } from "@/components/ui/filter-pills";
 import { AppHeader } from "@/components/AppHeader";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TeamChip } from "@/components/TeamChip";
@@ -45,16 +46,29 @@ export function FavoritesView() {
   const [events, setEvents] = useState<Record<string, FavEntry>>({});
   const [live, setLive] = useState<Record<string, FavLive>>({});
 
+  const currentOf = useCallback(
+    (k: string): SchoolEventItem | undefined => {
+      const evs = events[k]?.events ?? [];
+      return evs.find((e) => e.timing === "live") ?? evs.find((e) => e.timing === "upcoming");
+    },
+    [events],
+  );
+  const isLive = useCallback(
+    (it: WatchedTeam) => currentOf(favKey(it.program, it.teamNumber))?.timing === "live",
+    [currentOf],
+  );
+  // Top filter: every favorite, or only teams competing right now.
+  const [liveOnly, setLiveOnly] = useState(false);
+  const liveCount = items.filter(isLive).length;
+
   const groups = useMemo(() => {
     const m = new Map<string, WatchedTeam[]>();
-    for (const it of items) m.set(it.program, [...(m.get(it.program) ?? []), it]);
+    for (const it of items) {
+      if (liveOnly && !isLive(it)) continue;
+      m.set(it.program, [...(m.get(it.program) ?? []), it]);
+    }
     return [...m.entries()].sort(([a], [b]) => (a === "VIQRC" ? -1 : b === "VIQRC" ? 1 : 0));
-  }, [items]);
-
-  const currentOf = (k: string): SchoolEventItem | undefined => {
-    const evs = events[k]?.events ?? [];
-    return evs.find((e) => e.timing === "live") ?? evs.find((e) => e.timing === "upcoming");
-  };
+  }, [items, liveOnly, isLive]);
 
   // Live event detail: favorites at the same event share ONE request
   // (?track=A,B), so a screen of starred teams is a couple of calls.
@@ -123,6 +137,19 @@ export function FavoritesView() {
       <div className="space-y-4">
         <AppHeader title={t.favorites} />
         {mounted && !items.length && <EmptyState icon={<Star className="h-8 w-8" />} title={t.favoritesEmpty} />}
+        {mounted && items.length > 0 && (
+          <FilterPills<boolean>
+            options={[
+              { value: false, label: t.all, count: items.length },
+              { value: true, label: t.live, count: liveCount },
+            ]}
+            value={liveOnly}
+            onChange={setLiveOnly}
+          />
+        )}
+        {mounted && liveOnly && !groups.length && (
+          <p className="py-8 text-center text-sm text-muted-foreground">{t.noLiveFavorites}</p>
+        )}
         {groups.map(([program, list]) => (
           <section key={program} data-program={program} className="space-y-1.5">
             <ProgramLogo program={program as ProgramCode} className="h-6" />
