@@ -43,8 +43,9 @@ export function TeamChip({
   alliance?: Alliance;
   /** Our own team — bold outline so it stands out in a row. */
   highlight?: boolean;
-  /** "plain" = no box/border (screen titles); "chip" = pill (default). */
-  variant?: "chip" | "plain";
+  /** "plain" = no box/border (screen titles); "chip" = pill (default);
+   *  "compact" = number only, small pill (dense rows like played matches). */
+  variant?: "chip" | "plain" | "compact";
   className?: string;
 }) {
   const openTeam = useOpenTeamStats();
@@ -64,16 +65,22 @@ export function TeamChip({
         : {})}
       className={cn(
         "inline-flex min-w-0 max-w-full items-center gap-1.5 text-left",
-        variant === "chip" ? ["rounded-md border px-2 py-1", ALLIANCE_CHIP[alliance]] : "border-0 bg-transparent p-0",
+        variant === "chip"
+          ? ["rounded-md border px-2 py-1", ALLIANCE_CHIP[alliance]]
+          : variant === "compact"
+            ? ["rounded border px-1.5 py-0.5", ALLIANCE_CHIP[alliance]]
+            : "border-0 bg-transparent p-0",
         variant === "chip" && highlight && "ring-2 ring-primary/60",
         clickable && "cursor-pointer transition-[filter] hover:brightness-125",
         className,
       )}
     >
-      <Flag country={team.country} />
+      {variant !== "compact" && <Flag country={team.country} />}
       <span className="shrink-0 font-mono text-sm font-semibold">{team.number}</span>
-      {team.name && <span className={cn("min-w-0 truncate text-xs", ALLIANCE_CHIP_SUB[alliance])}>{team.name}</span>}
-{(team.rank != null || team.record) && (
+      {variant !== "compact" && team.name && (
+        <span className={cn("min-w-0 truncate text-xs", ALLIANCE_CHIP_SUB[alliance])}>{team.name}</span>
+      )}
+      {variant !== "compact" && (team.rank != null || team.record) && (
         <span className="rank-badge">
           {team.rank != null && `#${team.rank}`}
           {team.rank != null && team.record && " · "}

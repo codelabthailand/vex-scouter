@@ -33,12 +33,21 @@ export const refOf = (names: TeamNames, id: number): TeamRef =>
   names[String(id)] ?? { number: `#${id}` };
 
 /** A team chip that opens stats within the current match scope. */
-function ScopedChip({ id, alliance }: { id: number; alliance?: "red" | "blue" | "none" }) {
+function ScopedChip({
+  id,
+  alliance,
+  variant,
+}: {
+  id: number;
+  alliance?: "red" | "blue" | "none";
+  variant?: "chip" | "compact";
+}) {
   const s = useContext(MatchScope);
   return (
     <TeamChip
       team={refOf(s.names, id)}
       alliance={alliance}
+      variant={variant}
       program={s.program}
       seasonId={s.seasonId}
       eventId={s.eventId}
@@ -214,6 +223,31 @@ export function NextFacts({
   );
 }
 
+/** One-line played match: label · time · partner vs opponents (numbers only) · result. */
+function PlayedRow({ m, teamId, t }: { m: Match; teamId: number; t: MonitorText }) {
+  const side = sideOf(m, teamId);
+  const coop = isCoop(m);
+  const ours = toAlliance(side.ourColor);
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span className="fact">{matchLabel(m)}</span>
+      <span className="text-muted-foreground">{fmtTime(m.started ?? m.scheduled, t.locale)}</span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+        {side.partners.map((id) => (
+          <ScopedChip key={id} id={id} alliance={coop ? "none" : ours} variant="compact" />
+        ))}
+        {!coop && side.opponents.length > 0 && <span className="text-xs text-muted-foreground">{t.vs}</span>}
+        {side.opponents.map((id) => (
+          <ScopedChip key={id} id={id} alliance={otherAlliance(ours)} variant="compact" />
+        ))}
+      </span>
+      <span className="ml-auto">
+        <Result match={m} teamId={teamId} t={t} />
+      </span>
+    </div>
+  );
+}
+
 /** Every match of one team, in play order: next = active, played = grey. */
 export function MatchList({
   matches,
@@ -255,18 +289,23 @@ export function MatchList({
             <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">{g.label}</h3>
             <ul className="space-y-1.5">
               {g.rows.map((m) => (
-                <li key={m.id} className={cn("rounded-md border px-3 py-2", g.state)}>
-                  {g.key === "next" ? (
-                    <NextFacts match={m} queue={queue ?? null} now={now} t={t} />
+                <li key={m.id} className={cn("rounded-md border px-3", g.key === "played" ? "py-1.5" : "py-2", g.state)}>
+                  {g.key === "played" ? (
+                    <PlayedRow m={m} teamId={teamId} t={t} />
                   ) : (
-                    <div className="flex items-center gap-x-3 text-sm">
-                      <span className="fact">{matchLabel(m)}</span>
-                      <span className="text-muted-foreground">{fmtTime(m.started ?? m.scheduled, t.locale)}</span>
-                      {m.field && <span className="truncate text-muted-foreground">{m.field}</span>}
-                      <span className="ml-auto">{g.key === "played" && <Result match={m} teamId={teamId} t={t} />}</span>
-                    </div>
+                    <>
+                      {g.key === "next" ? (
+                        <NextFacts match={m} queue={queue ?? null} now={now} t={t} />
+                      ) : (
+                        <div className="flex items-center gap-x-3 text-sm">
+                          <span className="fact">{matchLabel(m)}</span>
+                          <span className="text-muted-foreground">{fmtTime(m.scheduled, t.locale)}</span>
+                          {m.field && <span className="truncate text-muted-foreground">{m.field}</span>}
+                        </div>
+                      )}
+                      <Teams match={m} teamId={teamId} t={t} />
+                    </>
                   )}
-                  <Teams match={m} teamId={teamId} t={t} />
                 </li>
               ))}
             </ul>

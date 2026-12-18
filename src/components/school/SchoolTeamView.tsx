@@ -42,7 +42,13 @@ export function SchoolTeamView({
   const { t } = useMonitorText();
   const [roster, setRoster] = useState<Record<string, TeamRef>>({});
   const { has, toggle } = useWatchlist();
-  const starred = has(number, program);
+  // Watchlist is in localStorage → only trust it after mount (no hydration mismatch).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+  const starred = mounted && has(number, program);
   const target: TeamStatsTarget = {
     number,
     program,
