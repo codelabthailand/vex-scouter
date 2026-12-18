@@ -34,7 +34,7 @@
   --color-alliance-red: #e5383b;
   --color-alliance-blue: #2563eb;
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plex-thai), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --radius-lg: var(--radius);

@@ -50,3 +50,20 @@ export function countryFlag(country: string | null | undefined): string {
 export function countryWithFlag(country: string): string {
   return `${countryFlag(country)} ${country}`;
 }
+
+/**
+ * ISO 3166-1 alpha-2 code for a country name ("Thailand" → "TH"), decoded from
+ * the flag emoji above so the FLAGS table stays the single source.
+ */
+export function countryCode(country: string | null | undefined): string | null {
+  if (!country) return null;
+  const flag = FLAGS[country] ?? FLAGS[country.trim()];
+  if (!flag) return null;
+  const code = [...flag]
+    .map((ch) => {
+      const cp = ch.codePointAt(0) ?? 0;
+      return cp >= 0x1f1e6 && cp <= 0x1f1ff ? String.fromCharCode(cp - 0x1f1e6 + 65) : "";
+    })
+    .join("");
+  return code.length === 2 ? code : null;
+}

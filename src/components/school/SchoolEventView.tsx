@@ -13,7 +13,7 @@ import { leagueFromProgram } from "@/lib/league";
 import { otherAlliance, toAlliance } from "@/lib/alliance";
 import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
-import type { DivisionNow, SchoolEventDetail, TeamAtEvent } from "@/lib/school";
+import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
 import {
   fmtRange,
   fmtTime,
@@ -100,7 +100,6 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
     });
   }, [data, team]);
   const single = team && teams.length === 1 ? teams[0] : null;
-  const divisions = data?.divisions.filter((d) => d.total > 0) ?? [];
 
   return (
     <div className="space-y-4">
@@ -127,8 +126,9 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
 
       {data && (
         <>
-          <section className="flex items-start gap-3 rounded-lg border border-border bg-card p-4">
-            <ProgramLogo program={data.program} className="h-9 shrink-0" />
+          {/* Phone: logo on top, text full width below. */}
+          <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-start">
+            <ProgramLogo program={data.program} className="h-9 shrink-0 self-start" />
             <div className="min-w-0 flex-1">
               <h1 className="text-base font-semibold leading-snug">{data.event.name}</h1>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
@@ -149,14 +149,6 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
             </div>
           </section>
 
-          {divisions.length > 0 && (
-            <section className="space-y-1.5">
-              {divisions.map((d) => (
-                <DivisionStrip key={d.id} d={d} showName={divisions.length > 1} t={t} />
-              ))}
-            </section>
-          )}
-
           {single ? (
             <div className="space-y-3">
               <TeamCard x={single} data={data} now={now} t={t} />
@@ -176,39 +168,6 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
           )}
         </>
       )}
-    </div>
-  );
-}
-
-function DivisionStrip({ d, showName, t }: { d: DivisionNow; showName: boolean; t: MonitorText }) {
-  const late = d.delayMin ?? 0;
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-4 py-2 text-sm">
-      {showName && <span className="font-semibold">{d.name}</span>}
-      {d.current ? (
-        <span>
-          <span className="text-muted-foreground">{t.fieldNow} </span>
-          <b className="font-mono">{d.current.label}</b>
-          {d.current.field && <span className="text-muted-foreground"> · {d.current.field}</span>}
-        </span>
-      ) : (
-        <span className="text-muted-foreground">{t.notStarted}</span>
-      )}
-      {d.current && d.delayMin != null && (
-        <span
-          className={cn(
-            "rounded px-1.5 py-0.5 text-xs font-semibold",
-            late >= 10
-              ? "bg-alliance-red/15 text-alliance-red"
-              : late >= 3
-                ? "bg-brand-orange-soft text-brand-orange"
-                : "bg-green-500/15 text-green-500",
-          )}
-        >
-          {late >= 3 ? t.behind(late) : late <= -3 ? t.ahead(-late) : t.onTime}
-        </span>
-      )}
-      <span className="ml-auto text-xs text-muted-foreground">{t.matchesDone(d.done, d.total)}</span>
     </div>
   );
 }

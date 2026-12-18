@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { countryFlag } from "@/lib/country-flags";
+import { Flag } from "@/components/Flag";
 import { ALLIANCE_CHIP, ALLIANCE_CHIP_SUB, type Alliance } from "@/lib/alliance";
 
 export type TeamRef = {
@@ -26,7 +26,6 @@ export function TeamChip({
   highlight?: boolean;
   className?: string;
 }) {
-  const flag = team.country ? countryFlag(team.country) : "";
   return (
     <span
       className={cn(
@@ -36,11 +35,7 @@ export function TeamChip({
         className,
       )}
     >
-      {flag && (
-        <span className="shrink-0 text-base leading-none" title={team.country ?? undefined}>
-          {flag}
-        </span>
-      )}
+      <Flag country={team.country} />
       <span className="shrink-0 font-mono text-sm font-semibold">{team.number}</span>
       {team.name && <span className={cn("min-w-0 truncate text-xs", ALLIANCE_CHIP_SUB[alliance])}>{team.name}</span>}
       {team.rank != null && (
