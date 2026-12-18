@@ -15,7 +15,7 @@ import { FilterPills } from "@/components/ui/filter-pills";
 import { Switch } from "@/components/ui/switch";
 import { excellenceRows, type Gate } from "@/lib/excellence";
 import { Input } from "@/components/ui/input";
-import { ROUNDS, fmtRecord, fmtRelDay, isElim, rankColClass, roundStage, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
+import { ROUNDS, SKILLS_QUOTA, fmtRecord, fmtRelDay, isElim, rankColClass, roundStage, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
 import { SkillsQuota, isScored, refOf } from "./match-parts";
 
 /*
@@ -201,6 +201,74 @@ function DivisionPicker({
   );
 }
 
+/* ───────────── Podium (Ranking / Skills, owner: hybrid like VEX Via) ───────────── */
+
+const PLACE_TONE = ["text-tier-gold", "text-tier-silver", "text-tier-bronze"] as const;
+
+/** Search by team number, team name or school (same fields as All teams). */
+function useTeamSearch(data: SchoolEventDetail) {
+  const [q, setQ] = useState("");
+  const org = useMemo(() => new Map((data.roster ?? []).map((r) => [r.teamId, r])), [data.roster]);
+  const needle = q.trim().toLowerCase();
+  const hit = (id: number) => {
+    if (!needle) return true;
+    const ref = refOf(data.teamNames, id);
+    const r = org.get(id);
+    return [ref.number, ref.name, r?.organization, r?.city].some((v) => v?.toLowerCase().includes(needle));
+  };
+  return { q, setQ, searching: needle.length > 0, hit, orgOf: (id: number) => org.get(id)?.organization ?? null };
+}
+
+/** Top-3 card: big place, team + school, big number, a details line. */
+function PodiumCard({
+  place,
+  id,
+  ctx,
+  ours,
+  org,
+  value,
+  valueLabel,
+  details,
+}: {
+  place: number;
+  id: number;
+  ctx: ChipCtx;
+  ours: boolean;
+  org: string | null;
+  value: React.ReactNode;
+  valueLabel: string;
+  details?: React.ReactNode;
+}) {
+  return (
+    <li
+      data-our-row={ours ? "" : undefined}
+      className={cn("rounded-lg border p-3", ours ? "state-active" : `podium-${Math.min(place, 3)}`)}
+    >
+      <div className="flex items-center gap-3">
+        <span className={cn("podium-place", PLACE_TONE[Math.min(place, 3) - 1])}>{place}</span>
+        <span className="min-w-0 flex-1">
+          <ScopedChip id={id} ctx={ctx} bare />
+          {org && <span className="mt-1 block truncate px-1 text-xs text-muted-foreground">{org}</span>}
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="podium-value">{value}</span>
+          <span className="block text-xs text-muted-foreground">{valueLabel}</span>
+        </span>
+      </div>
+      {details && <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 pl-10 text-xs text-muted-foreground">{details}</div>}
+    </li>
+  );
+}
+
+/** "Label value" pair inside a podium details line. */
+function Stat({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <span>
+      {k} <span className="font-mono font-semibold tabular-nums text-foreground">{v}</span>
+    </span>
+  );
+}
+
 export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds: Set<number>; t: MonitorText }) {
   const coop = data.program === "VIQRC";
   // Open on the division that has most of our teams.
@@ -222,6 +290,11 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
   const hasPower = inDiv.some((r) => r.opr != null);
   const rankCol = rankColClass(Math.max(0, ...rows.map((r) => r.rank)));
   const ctx = { data };
+  const search = useTeamSearch(data);
+  // Not searching: the top 3 (of the current sort) become big cards, the rest stay compact rows.
+  const podium = search.searching ? [] : rows.slice(0, 3);
+  const listed = search.searching ? rows.filter((r) => search.hit(r.teamId)) : rows.slice(3);
+  const record = (r: (typeof rows)[number]) => fmtRecord({ w: r.wins, l: r.losses, t: r.ties });
   if (!data.rankings.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noRankings}</div>;
   return (
     <div className="space-y-2">
@@ -232,8 +305,47 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
           <SortMenu metrics={coop ? ["rank", "opr"] : ["rank", "opr", "dpr", "ccwm"]} value={metric} onChange={setMetric} t={t} />
         )}
       </div>
+      <Input value={search.q} onChange={(e) => search.setQ(e.target.value)} placeholder={t.searchTeams} />
+      {podium.length > 0 && (
+        <ul className="space-y-2">
+          {podium.map((r, i) => (
+            <PodiumCard
+              key={`${r.divisionId}:${r.teamId}`}
+              place={metric === "rank" ? r.rank : i + 1}
+              id={r.teamId}
+              ctx={ctx}
+              ours={ourIds.has(r.teamId)}
+              org={search.orgOf(r.teamId)}
+              value={
+                metric !== "rank"
+                  ? (r[metric]?.toFixed(1) ?? "—")
+                  : coop
+                    ? (r.avgPoints?.toFixed(1) ?? "—")
+                    : record(r)
+              }
+              valueLabel={metric !== "rank" ? metric.toUpperCase() : coop ? t.podiumAvg : t.podiumRecord}
+              details={
+                <>
+                  {metric !== "rank" && !coop && <Stat k={t.podiumRecord} v={record(r)} />}
+                  {!coop && (
+                    <>
+                      <Stat k="WP" v={r.wp ?? "—"} />
+                      <Stat k="AP" v={r.ap ?? "—"} />
+                      <Stat k="SP" v={r.sp ?? "—"} />
+                    </>
+                  )}
+                  <Stat k={t.played} v={`${r.played}/${r.total}`} />
+                </>
+              }
+            />
+          ))}
+        </ul>
+      )}
+      {search.searching && !listed.length && (
+        <div className="py-6 text-center text-sm text-muted-foreground">{t.noMatchFound}</div>
+      )}
       <ul className="space-y-1">
-        {rows.map((r) => (
+        {listed.map((r) => (
           <li
             key={`${r.divisionId}:${r.teamId}`}
             data-our-row={ourIds.has(r.teamId) ? "" : undefined}
@@ -297,7 +409,7 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
         <CircleHelp className="h-3.5 w-3.5" />
         {t.guideLink}
       </Link>
-      <FindOursButton label={t.findOurs} deps={`${div}:${metric}`} />
+      <FindOursButton label={t.findOurs} deps={`${div}:${metric}:${search.q}`} />
     </div>
   );
 }
@@ -322,12 +434,46 @@ export function SkillsTable({ data, ourIds, t }: { data: SchoolEventDetail; ourI
       programmingAttempts: 0,
     })),
   ];
+  const search = useTeamSearch(data);
   if (!rows.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noSkills}</div>;
   const rankCol = rankColClass(Math.max(0, ...rows.map((r) => r.rank ?? 0)));
+  const ran = data.skillsTable.filter((r) => r.total != null);
+  const avg = ran.length ? ran.reduce((n, r) => n + (r.total ?? 0), 0) / ran.length : null;
+  const allTeams = Math.max(data.roster?.length ?? 0, ran.length);
+  const podium = search.searching ? [] : rows.slice(0, 3).filter((r) => r.total != null);
+  const shown = search.searching ? rows.filter((r) => search.hit(r.teamId)) : rows.slice(podium.length);
+  const runs = (score: number | null, n: number) => `${score ?? "—"} (${n}/${SKILLS_QUOTA})`;
   return (
     <div className="space-y-2">
+      <p className="text-sm text-muted-foreground">{t.skillsSummary(ran.length, allTeams, avg)}</p>
+      <Input value={search.q} onChange={(e) => search.setQ(e.target.value)} placeholder={t.searchTeams} />
+      {podium.length > 0 && (
+        <ul className="space-y-2">
+          {podium.map((r, i) => (
+            <PodiumCard
+              key={r.teamId}
+              place={r.rank ?? i + 1}
+              id={r.teamId}
+              ctx={ctx}
+              ours={ourIds.has(r.teamId)}
+              org={search.orgOf(r.teamId)}
+              value={r.total}
+              valueLabel={t.podiumTotal}
+              details={
+                <>
+                  <Stat k={t.podiumAuto} v={runs(r.programming, r.programmingAttempts)} />
+                  <Stat k={t.podiumDriver} v={runs(r.driver, r.driverAttempts)} />
+                </>
+              }
+            />
+          ))}
+        </ul>
+      )}
+      {search.searching && !shown.length && (
+        <div className="py-6 text-center text-sm text-muted-foreground">{t.noMatchFound}</div>
+      )}
       <ul className="space-y-1">
-        {rows.map((r) => (
+        {shown.map((r) => (
           <li
             key={r.teamId}
             data-our-row={ourIds.has(r.teamId) ? "" : undefined}
@@ -361,7 +507,7 @@ export function SkillsTable({ data, ourIds, t }: { data: SchoolEventDetail; ourI
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">{t.skillsHint}</p>
-      <FindOursButton label={t.findOurs} />
+      <FindOursButton label={t.findOurs} deps={search.q} />
     </div>
   );
 }
