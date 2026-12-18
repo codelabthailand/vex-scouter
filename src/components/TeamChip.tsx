@@ -23,12 +23,20 @@ export function TeamChip({
   highlight = false,
   program,
   seasonId,
+  eventId,
+  eventName,
+  eventNames,
   className,
 }: {
   team: TeamRef;
   /** Give the program (VIQRC/V5RC) to make the chip open the team's stats. */
   program?: string;
   seasonId?: number | null;
+  /** Open stats on the "this event" tab of that event. */
+  eventId?: number;
+  eventName?: string;
+  /** Team refs at that event (flags/ranks for the dialog's match list). */
+  eventNames?: Record<string, TeamRef>;
   alliance?: Alliance;
   /** Our own team — bold outline so it stands out in a row. */
   highlight?: boolean;
@@ -45,7 +53,7 @@ export function TeamChip({
             onClick: (e: React.MouseEvent) => {
               e.preventDefault();
               e.stopPropagation();
-              openTeam!({ number: team.number, program: program!, seasonId });
+              openTeam!({ number: team.number, program: program!, seasonId, eventId, eventName, names: eventNames });
             },
           }
         : {})}

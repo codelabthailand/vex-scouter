@@ -153,7 +153,8 @@
   @apply border-primary bg-primary/15;
 }
 
-/* Already played / finished: greyed out. */
+/* Already played / finished: muted box only — chips keep their alliance
+   colours (owner: full grey hid which side we were on). */
 @utility state-past {
-  @apply border-border bg-muted/30 opacity-70 grayscale;
+  @apply border-border bg-muted/40;
 }

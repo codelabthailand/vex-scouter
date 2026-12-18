@@ -17,6 +17,7 @@ import {
 } from "@/lib/school";
 import { fmtRange, fmtTime, readLocal, writeLocal } from "@/lib/school-match";
 import { LiveDot, ProgramTabs } from "./parts";
+import { useSwipe } from "@/hooks/useSwipe";
 import { TeamChip } from "@/components/TeamChip";
 import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
 
@@ -74,6 +75,14 @@ export function SchoolEventsView() {
     setProgram(p);
     writeLocal(TAB_KEY, p);
   };
+
+  // App-style: swipe left/right to switch VEX IQ ↔ VEX V5.
+  const order = SCHOOL_PROGRAMS.map((p) => p.program);
+  const idx = order.indexOf(program);
+  useSwipe({
+    onLeft: () => idx < order.length - 1 && pick(order[idx + 1]),
+    onRight: () => idx > 0 && pick(order[idx - 1]),
+  });
 
   const switchMode = (m: Mode) => {
     setMode(m);

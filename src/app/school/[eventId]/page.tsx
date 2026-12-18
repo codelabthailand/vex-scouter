@@ -10,7 +10,7 @@ export default async function SchoolEventPage(props: {
   const { eventId } = await props.params;
   const { team } = await props.searchParams;
   return (
-    <AppShell maxWidth="5xl">
+    <AppShell maxWidth="app">
       <SchoolEventView eventId={Number(eventId)} team={team?.toUpperCase() ?? null} />
     </AppShell>
   );

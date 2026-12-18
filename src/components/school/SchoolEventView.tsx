@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Clock, MapPin, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Clock, Hourglass, MapPin, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorAlert } from "@/components/ui/error-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
 import { cn } from "@/lib/utils";
-import { otherAlliance, toAlliance } from "@/lib/alliance";
 import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
 import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
@@ -17,23 +17,18 @@ import {
   fmtRange,
   fmtTime,
   fmtUntil,
-  isCoop,
   matchLabel,
   matchStarted,
   readLocal,
-  sideOf,
   writeLocal,
 } from "@/lib/school-match";
 import { LiveDot, ProgramLogo } from "./parts";
+import { EventStats, MatchList, MatchScope, Result, Teams } from "./match-parts";
+import { useSwipe } from "@/hooks/useSwipe";
 
 const REFRESH_MS = 30_000;
 
-type Names = SchoolEventDetail["teamNames"];
 
-/** Program + season of the open event, so every TeamChip can open team stats. */
-const EventCtx = createContext<{ program?: string; seasonId?: number }>({});
-
-const refOf = (names: Names, id: number): TeamRef => names[String(id)] ?? { number: `#${id}` };
 
 /**
  * Step 2 of the coach monitor: our teams at one event.
@@ -49,6 +44,9 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const router = useRouter();
+  // App-style: swipe in from the left edge = back to the event list.
+  useSwipe({ onRight: () => router.push("/school") }, { edge: true });
 
   const load = useCallback(
     async (fresh: boolean) => {
@@ -127,7 +125,15 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
       {!data && !error && <LoadingState size="md" label={t.loadingEvent} />}
 
       {data && (
-        <EventCtx.Provider value={{ program: data.program, seasonId: data.seasonId }}>
+        <MatchScope.Provider
+          value={{
+            program: data.program,
+            seasonId: data.seasonId,
+            eventId: data.event.id,
+            eventName: data.event.name,
+            names: data.teamNames,
+          }}
+        >
           {/* Phone: logo on top, text full width below. */}
           <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-start">
             <ProgramLogo program={data.program} className="h-9 shrink-0 self-start" />
@@ -154,7 +160,7 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
           {single ? (
             <div className="space-y-3">
               <TeamCard x={single} data={data} now={now} t={t} />
-              <Schedule x={single} names={data.teamNames} t={t} />
+              <MatchList matches={single.matches} teamId={single.team.id} t={t} title={t.allMatches(single.matches.length)} />
               <Link href={`/school/${data.event.id}`} className="inline-block text-sm text-primary hover:underline">
                 {t.seeAllTeams}
               </Link>
@@ -168,7 +174,7 @@ export function SchoolEventView({ eventId, team }: { eventId: number; team: stri
           ) : (
             <EmptyState title={t.noOurTeams} />
           )}
-        </EventCtx.Provider>
+        </MatchScope.Provider>
       )}
     </div>
   );
@@ -188,8 +194,6 @@ function TeamCard({
   const { team, rank, matches } = x;
   const next = matches.find((m) => !matchStarted(m)) ?? null;
   const last = [...matches].reverse().find(matchStarted) ?? null;
-  const played = matches.filter(matchStarted).length;
-  const isIQ = team.program === "VIQRC";
   const self: TeamRef = {
     number: team.number,
     name: team.teamName,
@@ -199,41 +203,31 @@ function TeamCard({
 
   return (
     <article className="flex flex-col rounded-lg border border-border bg-card">
-      <header className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
-        <TeamChip team={self} className="text-base" highlight program={team.program} seasonId={data.seasonId} />
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/60 px-3 py-2">
+        <TeamChip
+          team={self}
+          className="text-base"
+          highlight
+          program={team.program}
+          seasonId={data.seasonId}
+          eventId={data.event.id}
+          eventName={data.event.name}
+          eventNames={data.teamNames}
+        />
+        <EventStats matches={matches} teamId={team.id} skills={x.skills} t={t} />
       </header>
 
-      <div className="grid gap-2 p-3 md:grid-cols-2">
+      <div className="space-y-2 p-3">
         {next ? (
-          <NextBlock match={next} x={x} names={data.teamNames} now={now} t={t} />
+          <NextBlock match={next} x={x} now={now} t={t} />
         ) : (
           <div className="rounded-md bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
             {matches.length ? t.noMoreMatches : t.scheduleNotOut}
           </div>
         )}
-        {last && <LastBlock match={last} teamId={team.id} names={data.teamNames} t={t} />}
+        {last && <LastBlock match={last} teamId={team.id} t={t} />}
       </div>
 
-      {matches.length > 0 && (
-        <footer className="mt-auto flex flex-wrap gap-x-4 border-t border-border/60 px-3 py-1.5 text-xs text-muted-foreground">
-          <span>
-            {t.played} <b className="text-foreground">{played}</b>/{matches.length}
-          </span>
-          {rank && !isIQ && (
-            <span>
-              {t.wlt}{" "}
-              <b className="text-foreground">
-                {rank.wins ?? 0}-{rank.losses ?? 0}-{rank.ties ?? 0}
-              </b>
-            </span>
-          )}
-          {rank?.avgPoints != null && (
-            <span>
-              {t.avg} <b className="text-foreground">{rank.avgPoints.toFixed(1)}</b>
-            </span>
-          )}
-        </footer>
-      )}
     </article>
   );
 }
@@ -241,13 +235,11 @@ function TeamCard({
 function NextBlock({
   match,
   x,
-  names,
   now,
   t,
 }: {
   match: Match;
   x: TeamAtEvent;
-  names: Names;
   now: number;
   t: MonitorText;
 }) {
@@ -265,79 +257,48 @@ function NextBlock({
         "state-active",
       )}
     >
+      {/* One row of icon facts: match · time · field · queue. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-xs font-semibold text-muted-foreground">{t.next}</span>
-        <span className="font-mono text-base font-bold">{matchLabel(match)}</span>
+        <span className="font-mono text-lg font-bold">{matchLabel(match)}</span>
+        <span className="inline-flex items-center gap-1" aria-label={t.next}>
+          <Clock className="h-5 w-5 text-primary" />
+          {late >= 3 && (
+            <span className="text-sm text-muted-foreground line-through">{fmtTime(match.scheduled, t.locale)}</span>
+          )}
+          <span className="font-mono text-lg font-bold">
+            {late >= 3 ? "~" : ""}
+            {fmtTime(late >= 3 ? x.eta : match.scheduled, t.locale)}
+          </span>
+        </span>
         {match.field && (
-          <span className="inline-flex items-center gap-1 text-sm">
-            <MapPin className="h-3.5 w-3.5" /> {match.field}
+          <span className="inline-flex items-center gap-1 font-semibold">
+            <MapPin className="h-5 w-5 text-primary" /> {match.field}
           </span>
         )}
-        <span className="ml-auto">
-          {ahead == null ? null : ahead === 0 ? (
-            <span className="rounded bg-primary px-1.5 py-0.5 text-xs font-bold text-primary-foreground">{t.upNext}</span>
+        {ahead != null &&
+          (ahead === 0 ? (
+            <span className="rounded bg-primary px-1.5 py-0.5 text-sm font-bold text-primary-foreground">
+              {t.upNext}
+            </span>
           ) : (
-            <span className="text-sm font-semibold">{t.matchesAhead(ahead)}</span>
-          )}
-        </span>
-      </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm">
-        <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-        {late >= 3 ? (
-          <>
-            <span className="text-muted-foreground line-through">{fmtTime(match.scheduled, t.locale)}</span>
-            <span className="font-semibold">~{fmtTime(x.eta, t.locale)}</span>
-          </>
-        ) : (
-          <span className="font-semibold">{fmtTime(match.scheduled, t.locale)}</span>
-        )}
+            <span className="inline-flex items-center gap-1 font-semibold">
+              <Hourglass className="h-5 w-5 text-primary" /> {t.matchesAhead(ahead)}
+            </span>
+          ))}
         {until && <span className="font-semibold text-primary">{until}</span>}
       </div>
-      <Teams match={match} teamId={x.team.id} names={names} t={t} />
+      <Teams match={match} teamId={x.team.id} t={t} />
     </div>
-  );
-}
-
-function Result({ match, teamId, t }: { match: Match; teamId: number; t: MonitorText }) {
-  const side = sideOf(match, teamId);
-  const scored = match.scored || match.alliances.some((a) => (a.score ?? 0) > 0);
-  if (!scored) return <span className="text-sm text-muted-foreground">{t.waitingScore}</span>;
-  if (isCoop(match)) {
-    return (
-      <span className="font-mono text-lg font-bold">
-        {side.ourScore ?? "—"} <span className="text-xs font-normal text-muted-foreground">{t.pts}</span>
-      </span>
-    );
-  }
-  const us = side.ourScore ?? 0;
-  const them = side.theirScore ?? 0;
-  const res = us > them ? "win" : us < them ? "loss" : "tie";
-  return (
-    <span className="flex items-center gap-1.5">
-      <span
-        className={cn(
-          "rounded px-1.5 text-sm font-bold text-white",
-          res === "win" ? "bg-green-600" : res === "loss" ? "bg-alliance-red" : "bg-muted-foreground",
-        )}
-      >
-        {t[res]}
-      </span>
-      <span className="font-mono text-lg font-bold">
-        {us}–{them}
-      </span>
-    </span>
   );
 }
 
 function LastBlock({
   match,
   teamId,
-  names,
   t,
 }: {
   match: Match;
   teamId: number;
-  names: Names;
   t: MonitorText;
 }) {
   return (
@@ -349,96 +310,8 @@ function LastBlock({
           <Result match={match} teamId={teamId} t={t} />
         </span>
       </div>
-      <Teams match={match} teamId={teamId} names={names} t={t} />
+      <Teams match={match} teamId={teamId} t={t} />
     </div>
   );
 }
 
-/** IQ: partner. V5: our side (with) + the other side (vs), alliance-coloured. */
-function Teams({ match, teamId, names, t }: { match: Match; teamId: number; names: Names; t: MonitorText }) {
-  const { program, seasonId } = useContext(EventCtx);
-  const side = sideOf(match, teamId);
-  if (isCoop(match)) {
-    return (
-      <Line label={t.partner}>
-        {side.partners.length ? (
-          side.partners.map((id) => <TeamChip key={id} team={refOf(names, id)} program={program} seasonId={seasonId} />)
-        ) : (
-          <span className="text-xs text-muted-foreground">—</span>
-        )}
-      </Line>
-    );
-  }
-  const ours = toAlliance(side.ourColor);
-  return (
-    <>
-      <Line label={t.with}>
-        {side.partners.map((id) => (
-          <TeamChip key={id} team={refOf(names, id)} program={program} seasonId={seasonId} alliance={ours} />
-        ))}
-      </Line>
-      <Line label={t.vs}>
-        {side.opponents.map((id) => (
-          <TeamChip key={id} team={refOf(names, id)} program={program} seasonId={seasonId} alliance={otherAlliance(ours)} />
-        ))}
-      </Line>
-    </>
-  );
-}
-
-/** Label column + chips column: wrapped chips stay aligned under the first. */
-function Line({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="mt-1.5 grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-2">
-      <span className="pt-1.5 text-xs text-muted-foreground">{label}</span>
-      <div className="flex min-w-0 flex-wrap gap-1.5">{children}</div>
-    </div>
-  );
-}
-
-/** Full match list for one team ("My team" mode). */
-function Schedule({ x, names, t }: { x: TeamAtEvent; names: Names; t: MonitorText }) {
-  const { program, seasonId } = useContext(EventCtx);
-  if (!x.matches.length) return null;
-  const nextId = x.matches.find((m) => !matchStarted(m))?.id;
-  return (
-    <section className="rounded-lg border border-border bg-card">
-      <header className="border-b border-border/60 px-3 py-2 text-sm font-semibold">
-        {t.allMatches(x.matches.length)}
-      </header>
-      <ul className="divide-y divide-border/50">
-        {x.matches.map((m) => {
-          const side = sideOf(m, x.team.id);
-          const coop = isCoop(m);
-          const ours = toAlliance(side.ourColor);
-          return (
-            <li
-              key={m.id}
-              className={cn(
-                "flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm",
-                m.id === nextId && "state-active",
-                matchStarted(m) && "opacity-60 grayscale",
-              )}
-            >
-              <span className="w-14 font-mono font-bold">{matchLabel(m)}</span>
-              <span className="w-14 text-muted-foreground">{fmtTime(m.scheduled, t.locale)}</span>
-              <span className="w-20 truncate text-muted-foreground">{m.field ?? ""}</span>
-              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-                {side.partners.map((id) => (
-                  <TeamChip key={id} team={refOf(names, id)} program={program} seasonId={seasonId} alliance={coop ? "none" : ours} />
-                ))}
-                {!coop && <span className="text-xs text-muted-foreground">{t.vs}</span>}
-                {side.opponents.map((id) => (
-                  <TeamChip key={id} team={refOf(names, id)} program={program} seasonId={seasonId} alliance={otherAlliance(ours)} />
-                ))}
-              </span>
-              <span className="text-right">
-                {matchStarted(m) && <Result match={m} teamId={x.team.id} t={t} />}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}

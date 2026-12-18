@@ -1,4 +1,4 @@
-import type { Match } from "@/lib/robotevents/schemas";
+import type { Match, Skill } from "@/lib/robotevents/schemas";
 
 /*
  * Match helpers shared by the monitor server code and the UI (no server deps).
@@ -106,4 +106,29 @@ export function writeLocal(key: string, value: unknown): void {
   } catch {
     // quota / private mode — page still works without it
   }
+}
+
+/** One team's skills at an event: best driver/programming, attempts, rank. */
+export function summarizeSkills(rows: Skill[]): {
+  driver: number | null;
+  programming: number | null;
+  total: number;
+  attempts: number;
+  rank: number | null;
+} | null {
+  if (!rows.length) return null;
+  const best = (type: string) => {
+    const r = rows.filter((x) => String(x.type).toLowerCase() === type);
+    return r.length ? Math.max(...r.map((x) => x.score)) : null;
+  };
+  const driver = best("driver");
+  const programming = best("programming");
+  const ranks = rows.map((x) => x.rank).filter((x): x is number => x != null);
+  return {
+    driver,
+    programming,
+    total: (driver ?? 0) + (programming ?? 0),
+    attempts: rows.reduce((n, x) => n + (x.attempts ?? 0), 0),
+    rank: ranks.length ? Math.min(...ranks) : null,
+  };
 }

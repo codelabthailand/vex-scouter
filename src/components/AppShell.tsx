@@ -30,6 +30,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 const MAX_WIDTHS = {
+  // Phone-app frame (coach monitor): stays phone-width on desktop too.
+  app: "max-w-lg",
   "2xl": "max-w-2xl",
   "3xl": "max-w-3xl",
   "5xl": "max-w-5xl",

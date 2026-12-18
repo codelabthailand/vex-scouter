@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getEventTeams, getTeamMatchesAtEvent } from "@/lib/robotevents/events";
+import { getEventSkills, getEventTeams, getTeamMatchesAtEvent } from "@/lib/robotevents/events";
+import { summarizeSkills } from "@/lib/school-match";
 import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findProgram } from "@/lib/robotevents/programs";
 
@@ -45,15 +46,22 @@ export async function GET(
       );
     }
 
-    const [matches, eventTeams] = await Promise.all([
+    const [matches, eventTeams, eventSkills] = await Promise.all([
       getTeamMatchesAtEvent(eventId, teamId),
       getEventTeams(eventId).catch(() => []),
+      getEventSkills(eventId).catch(() => []),
     ]);
     const teamInfo: Record<string, { number: string; name: string | null }> = {};
+    // Baseline: alliance team.name is the team number (roster call may fail).
+    for (const m of matches)
+      for (const a of m.alliances)
+        for (const x of a.teams ?? [])
+          if (x.team.name) teamInfo[String(x.team.id)] = { number: x.team.name, name: null };
     for (const t of eventTeams) {
       teamInfo[String(t.id)] = { number: t.number, name: t.team_name ?? null };
     }
-    return NextResponse.json({ teamId, matches, teamInfo });
+    const skills = summarizeSkills(eventSkills.filter((k) => k.team.id === teamId));
+    return NextResponse.json({ teamId, matches, teamInfo, skills });
   } catch (err) {
     return NextResponse.json(
       { error: (err as Error).message },

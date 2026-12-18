@@ -87,6 +87,19 @@ export type TeamAtEvent = {
   ahead: number | null;
   /** Next match's scheduled time pushed by the division delay. */
   eta: string | null;
+  /** Best skills runs at this event (null = none yet). */
+  skills: EventSkills | null;
+};
+
+export type EventSkills = {
+  driver: number | null;
+  programming: number | null;
+  /** driver + programming best. */
+  total: number;
+  /** Attempts used (driver + programming). */
+  attempts: number;
+  /** Skills rank at the event (lower = better). */
+  rank: number | null;
 };
 
 /** Step 2 — one event, our teams in it. */

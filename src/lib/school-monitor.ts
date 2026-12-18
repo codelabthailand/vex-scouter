@@ -2,6 +2,7 @@ import {
   getDivisionRankings,
   getEvent,
   getEventMatches,
+  getEventSkills,
   getEventTeams,
   getTeamEvents,
 } from "@/lib/robotevents/events";
@@ -9,8 +10,8 @@ import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findCurrentSeason } from "@/lib/robotevents/season";
 import { findProgram, type ProgramCode } from "@/lib/robotevents/programs";
 import { mapWithConcurrency } from "@/lib/robotevents/pool";
-import type { EventRef, Match, Ranking } from "@/lib/robotevents/schemas";
-import { matchLabel, matchStarted } from "@/lib/school-match";
+import type { EventRef, Match, Ranking, Skill } from "@/lib/robotevents/schemas";
+import { matchLabel, matchStarted, summarizeSkills } from "@/lib/school-match";
 import {
   SCHOOL_PREFIXES,
   expandPrefix,
@@ -60,6 +61,8 @@ function memoize<T>(ttl: number) {
 }
 
 const eventsMemo = memoize<SchoolEventsResponse>(EVENTS_TTL);
+/** Last full roster per event (fallback when a roster call fails). */
+const lastNames = new Map<number, SchoolEventDetail["teamNames"]>();
 const detailMemo = memoize<SchoolEventDetail>(DETAIL_TTL);
 
 // "Live" window: 12 h before start → end of the last day (+36 h, any timezone).
@@ -166,7 +169,7 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
 
     const def = findProgram(item.program)!;
     const [event, season] = await Promise.all([getEvent(eventId), findCurrentSeason(def.id)]);
-    const [matches, rankingLists, eventTeams] = await Promise.all([
+    const [matches, rankingLists, eventTeams, skills] = await Promise.all([
       getEventMatches(event, fresh ? 0 : 30),
       Promise.all(
         (event.divisions ?? []).map((d) =>
@@ -174,6 +177,7 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
         ),
       ),
       getEventTeams(event.id).catch(() => []),
+      getEventSkills(event.id).catch(() => [] as Skill[]),
     ]);
     const rankings = rankingLists.flat();
 
@@ -246,10 +250,19 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
         matches: mine,
         ahead,
         eta,
+        skills: summarizeSkills(skills.filter((k) => k.team.id === team.id)),
       };
     });
 
+    // Baseline from the matches themselves (alliance team.name = team number),
+    // then the last good roster, then this fetch — a failed roster call
+    // (rate limit) must never turn chips into raw ids.
     const teamNames: SchoolEventDetail["teamNames"] = {};
+    for (const m of matches)
+      for (const a of m.alliances)
+        for (const x of a.teams ?? [])
+          if (x.team.name) teamNames[String(x.team.id)] = { number: x.team.name };
+    Object.assign(teamNames, lastNames.get(eventId) ?? {});
     const rankById = new Map(rankings.map((r) => [r.team.id, r.rank]));
     for (const t of eventTeams) {
       teamNames[String(t.id)] = {
@@ -259,6 +272,8 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
         rank: rankById.get(t.id) ?? null,
       };
     }
+    if (eventTeams.length) lastNames.set(eventId, teamNames);
+    else for (const [id, ref] of Object.entries(teamNames)) ref.rank ??= rankById.get(Number(id)) ?? null;
 
     return {
       generatedAt: Date.now(),
