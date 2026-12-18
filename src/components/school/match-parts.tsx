@@ -385,12 +385,10 @@ export function EventStats({
   const scored = quals.filter(isScored);
   const coop = matches.length ? matches.some(isCoop) : false;
   const pts = scored.map((m) => sideOf(m, teamId).ourScore ?? 0);
-  // W/L/T lives in the TeamChip (shared). Word first, then the value; columns split by a thin bar.
+  // V5 W/L/T and the IQ average live in the TeamChip next to the rank (shared) —
+  // never repeated here. Word first, then the value; columns split by a thin bar.
   const items: { key: string; label: string; value: React.ReactNode; tone?: string }[] = coop
-    ? [
-        { key: "avg", label: t.avg, value: pts.length ? (pts.reduce((a, b) => a + b, 0) / pts.length).toFixed(1) : "—" },
-        { key: "best", label: t.best, value: pts.length ? Math.max(...pts) : "—" },
-      ]
+    ? [{ key: "best", label: t.best, value: pts.length ? Math.max(...pts) : "—" }]
     : [];
   items.push({ key: "played", label: t.played, value: `${scored.length}/${quals.length}` });
   items.push({
