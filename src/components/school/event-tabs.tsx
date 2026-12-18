@@ -9,7 +9,7 @@ import { useNow } from "@/hooks/useNow";
 import type { MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
 import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
-import { fmtDay, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
+import { fmtRelDay, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
 import { SkillsQuota, refOf } from "./match-parts";
 
 /*
@@ -89,7 +89,7 @@ export function TimeView({ teams, data, t }: { teams: TeamAtEvent[]; data: Schoo
         const eta = m.scheduled ? new Date(new Date(m.scheduled).getTime() + delay * 60_000).toISOString() : null;
         // Not today → show the day instead of a long "in 16:37 h" countdown.
         const otherDay = !!eta && new Date(eta).toDateString() !== new Date(now).toDateString();
-        const until = otherDay ? fmtDay(eta, t.locale) : fmtUntil(eta, now, t);
+        const until = otherDay ? fmtRelDay(eta, now, t, t.locale) : fmtUntil(eta, now, t);
         const coop = isCoop(m);
         return (
           <li

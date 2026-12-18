@@ -21,6 +21,7 @@ import { LiveDot, ProgramLogo } from "./parts";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { RankTable, SkillsTable, TimeView } from "./event-tabs";
 import { AppHeader } from "@/components/AppHeader";
+import { RefreshCw } from "lucide-react";
 import { Flag } from "@/components/Flag";
 import { ChevronRight } from "lucide-react";
 import { teamScreenHref } from "@/components/TeamStats";
@@ -159,8 +160,17 @@ export function SchoolEventView({
         >
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <ProgramLogo program={data.program} className="h-6" />
-            <span className="whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
               {t.updated} {fmtTime(new Date(data.generatedAt).toISOString(), t.locale)}
+              {/* Mouse devices can't pull to refresh → a small button instead. */}
+              <button
+                type="button"
+                onClick={() => void load(true)}
+                aria-label={t.refresh}
+                className="hidden rounded p-0.5 text-primary [@media(hover:hover)]:inline-flex"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </button>
             </span>
             {/* Field progress: matches started / scheduled, per division. */}
             {data.divisions

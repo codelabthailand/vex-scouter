@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { otherAlliance, toAlliance } from "@/lib/alliance";
 import type { MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
-import { SKILLS_QUOTA, fmtDay, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, sideOf } from "@/lib/school-match";
+import { SKILLS_QUOTA, fmtRelDay, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, sideOf } from "@/lib/school-match";
 
 /*
  * Match building blocks shared by the coach monitor and the team-stats
@@ -188,7 +188,9 @@ export function NextFacts({
   const at = eta ?? match.scheduled;
   // Another day → show the date, not a long "in 16:45 h" countdown.
   const otherDay = !!at && new Date(at).toDateString() !== new Date(now).toDateString();
-  const until = otherDay ? fmtDay(at, t.locale) : fmtUntil(at, now, t);
+  const until = otherDay ? fmtRelDay(at, now, t, t.locale) : fmtUntil(at, now, t);
+  // Past its ETA but the field hasn't reported it started: data is behind.
+  const overdue = !otherDay && !!at && now - new Date(at).getTime() > 3 * 60_000;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <span className="fact">{matchLabel(match)}</span>
@@ -218,7 +220,11 @@ export function NextFacts({
             )}
           </span>
         ))}
-      {until && <span className={otherDay ? "font-semibold text-muted-foreground" : "font-semibold text-primary"}>{until}</span>}
+      {overdue ? (
+        <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{t.awaitingField}</span>
+      ) : (
+        until && <span className={otherDay ? "font-semibold text-muted-foreground" : "font-semibold text-primary"}>{until}</span>
+      )}
     </div>
   );
 }

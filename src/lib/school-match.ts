@@ -70,6 +70,15 @@ export function fmtRange(start?: string | null, end?: string | null, locale?: st
   return end && a !== b ? `${a} – ${b}` : a;
 }
 
+/** "Tomorrow" for the next calendar day, else the short date. */
+export function fmtRelDay(iso: string | null | undefined, now: number, t: { tomorrow: string }, locale?: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const tmr = new Date(now);
+  tmr.setDate(tmr.getDate() + 1);
+  return d.toDateString() === tmr.toDateString() ? t.tomorrow : fmtDay(iso, locale);
+}
+
 /** "in 12 min" / "now" / "12 min ago" via the page dictionary; null when > 1 day. */
 export function fmtUntil(
   iso: string | null | undefined,
