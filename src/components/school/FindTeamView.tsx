@@ -76,7 +76,7 @@ export function FindTeamView() {
             inputMode="text"
             autoCapitalize="characters"
             spellCheck={false}
-            className="fact pl-9"
+            className="pl-9"
           />
         </div>
       </form>
