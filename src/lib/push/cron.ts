@@ -22,8 +22,27 @@ const RESULT_MAX_AGE_MS = 3 * 60 * 60 * 1000; // don't flood old results on firs
 const key = (n: string, p: string) => `${p}:${n.toUpperCase()}`;
 
 // Server runs in UTC (Vercel) — always format for Thai users explicitly.
-const thTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" });
+const timeOf = (iso: string, lang: string) =>
+  new Date(iso).toLocaleTimeString(lang === "en" ? "en-GB" : "th-TH", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Bangkok",
+  });
+
+/** Push copy per device language (subscription.lang, set from Settings). */
+const PUSH_TEXT = {
+  th: {
+    pts: "คะแนน",
+    queue: (n: number) => `อีก ${n} คิว`,
+    soon: (team: string, mins: number) => `${team} แข่งอีก ~${mins} นาที`,
+  },
+  en: {
+    pts: "pts",
+    queue: (n: number) => `${n} ahead`,
+    soon: (team: string, mins: number) => `${team} plays in ~${mins} min`,
+  },
+} as const;
+const textOf = (lang: string) => (lang === "en" ? PUSH_TEXT.en : PUSH_TEXT.th);
 
 async function liveEventOf(number: string, program: string): Promise<EventRef | null> {
   const def = findProgram(program);
@@ -75,11 +94,13 @@ export async function runPushCron(now = Date.now()) {
         const at = new Date(m.started ?? m.scheduled ?? 0).getTime();
         const recent = now - at < RESULT_MAX_AGE_MS;
         const side = sideOf(m, x.team.id);
-        const body = isCoop(m)
-          ? `${matchLabel(m)} · ${side.ourScore ?? 0} pts`
-          : `${matchLabel(m)} · ${(side.ourScore ?? 0) > (side.theirScore ?? 0) ? "W" : (side.ourScore ?? 0) < (side.theirScore ?? 0) ? "L" : "T"} ${side.ourScore ?? 0}–${side.theirScore ?? 0}`;
+        const bodyOf = (lang: string) =>
+          isCoop(m)
+            ? `${matchLabel(m)} · ${side.ourScore ?? 0} ${textOf(lang).pts}`
+            : `${matchLabel(m)} · ${(side.ourScore ?? 0) > (side.theirScore ?? 0) ? "W" : (side.ourScore ?? 0) < (side.theirScore ?? 0) ? "L" : "T"} ${side.ourScore ?? 0}–${side.theirScore ?? 0}`;
         for (const s of followers) {
           if (!s.notify_results) continue;
+          const body = bodyOf(s.lang);
           // Claim even when old so it never fires later; send only if recent.
           if ((await claimSend(s.endpoint, m.id, "result")) && recent) {
             if (await sendPush(s, { title: `${x.team.number} ${x.team.teamName ?? ""}`.trim(), body, url, tag: `r${m.id}` })) stats.sent++;
@@ -92,11 +113,12 @@ export async function runPushCron(now = Date.now()) {
       if (next && x.eta) {
         const mins = Math.round((new Date(x.eta).getTime() - now) / 60_000);
         if (mins <= NEXT_WINDOW_MIN && mins >= -2) {
-          const body = `${matchLabel(next)} · ~${thTime(x.eta)} · ${next.field ?? ""}${x.ahead != null ? ` · อีก ${x.ahead} คิว` : ""}`;
           for (const s of followers) {
             if (!s.notify_next) continue;
+            const tx = textOf(s.lang);
+            const body = `${matchLabel(next)} · ~${timeOf(x.eta, s.lang)} · ${next.field ?? ""}${x.ahead != null ? ` · ${tx.queue(x.ahead)}` : ""}`;
             if (await claimSend(s.endpoint, next.id, "next")) {
-              if (await sendPush(s, { title: `${x.team.number} แข่งอีก ~${Math.max(0, mins)} นาที`, body, url, tag: `n${next.id}` })) stats.sent++;
+              if (await sendPush(s, { title: tx.soon(x.team.number, Math.max(0, mins)), body, url, tag: `n${next.id}` })) stats.sent++;
             }
           }
         }
