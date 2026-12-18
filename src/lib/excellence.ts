@@ -8,9 +8,10 @@ import type { SchoolEventDetail } from "@/lib/school";
  *   Qualification Rankings, Robot Skills Rankings, and Autonomous Coding
  *   Skills Rankings (coding: with a score above zero);
  *   final rankings — eliminations/finals don't count.
- * The page gives no rounding rule or team count: we use every team at the
- * event (or the grade when the event has grade-specific Excellence Awards)
- * and round UP. Notebook / interview / other judged awards aren't in data.
+ * Excellence Award Criteria Checklist v1.0 (VEX, 6 Aug 2026): % of the teams
+ * at the event, or of the grade when there are two grade-specific Excellence
+ * Awards; teams that never ran skills count as zero. No rounding rule is
+ * given — we round UP. Notebook / interview / judged awards aren't in data.
  */
 
 export const EXCELLENCE_SHARE = 0.4;

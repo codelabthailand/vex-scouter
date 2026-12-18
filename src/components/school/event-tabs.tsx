@@ -702,7 +702,14 @@ function ExcellenceWatch({ data, ourIds, t }: { data: SchoolEventDetail; ourIds:
           );
         })}
       </ul>
-      <p className="text-xs text-muted-foreground">{t.exJudged}</p>
+      <div className="text-xs text-muted-foreground">
+        <p>{t.exJudged}</p>
+        <ul className="mt-1 space-y-0.5">
+          {t.exJudgedItems.map((x) => (
+            <li key={x}>• {x}</li>
+          ))}
+        </ul>
+      </div>
       <Link href="/guide#excellence" className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
         <CircleHelp className="h-3.5 w-3.5" />
         {t.guideLink}
