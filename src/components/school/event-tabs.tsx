@@ -265,11 +265,12 @@ function FindOursButton({ label, deps }: { label: string; deps?: unknown }) {
     <button
       type="button"
       onClick={go}
-      className="fixed bottom-24 right-4 z-30 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg"
+      className="fixed bottom-24 right-4 z-30 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold leading-none text-primary-foreground shadow-lg"
     >
-      <LocateFixed className="h-4 w-4" />
-      {label}
-      {count > 1 && <span className="fact text-xs">{(i % count) + 1}/{count}</span>}
+      <LocateFixed className="h-4 w-4 shrink-0" />
+      <span>{label}</span>
+      {/* Same font + size as the label so both sit on one line. */}
+      {count > 1 && <span className="tabular-nums opacity-80">{(i % count) + 1}/{count}</span>}
     </button>
   );
 }

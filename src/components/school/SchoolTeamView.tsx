@@ -54,12 +54,14 @@ export function SchoolTeamView({
 
   return (
     <PullToRefresh onRefresh={refresh}>
+      <div data-program={program}>
       <AppHeader
         back
         title={<TeamChip team={selfRef(target, roster)} variant="plain" />}
         subtitle={cached?.event.name}
       />
       <TeamStatsBody key={`${number}:${rev}`} target={target} onRoster={setRoster} />
+      </div>
     </PullToRefresh>
   );
 }

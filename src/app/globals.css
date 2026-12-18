@@ -81,6 +81,8 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.577 0.245 27.325 / 0.3);
+  /* Program colours: VEX IQ blue (logo #0075c9) — V5 uses the brand red primary. */
+  --program-iq: oklch(0.55 0.16 250);
   /* Accent for shared FormSelect / FloatingPanel (aoo-techstack). */
   --ui-accent: var(--primary);
   /* Monitor states + results — one pair per theme mode (swap themes here). */
@@ -127,6 +129,7 @@
   --border: oklch(1 0 0 / 0.1);
   --input: oklch(1 0 0 / 0.15);
   --ring: oklch(0.637 0.25 27.325 / 0.4);
+  --program-iq: oklch(0.62 0.17 250);
   --state-past: oklch(0.245 0.012 260);
   --state-past-rail: oklch(0.52 0.02 260);
   --state-active: oklch(0.637 0.25 27.325 / 0.16);
@@ -179,8 +182,9 @@
    (--state-*), so a new theme only changes :root / .dark. */
 /* Something happening now: next match, live event. */
 @utility state-active {
-  background-color: var(--state-active);
-  border-color: var(--state-active-rail);
+  /* From --primary at the element, so an IQ subtree turns blue. */
+  background-color: color-mix(in oklab, var(--primary) 16%, transparent);
+  border-color: var(--primary);
 }
 
 /* Already played: grey fill + even grey outline; chips keep alliance colours.
@@ -204,6 +208,12 @@
 @utility accent-head {
   /* Whole header tinted — no single-side border (owner rule). */
   background-color: color-mix(in oklab, var(--primary) 18%, var(--card));
+}
+
+/* Program theme: everything "primary" inside an IQ screen is IQ blue. */
+[data-program="VIQRC"] {
+  --primary: var(--program-iq);
+  --ring: color-mix(in oklab, var(--program-iq) 40%, transparent);
 }
 
 /* Monitor type scale — ONE size for every number/time/match code

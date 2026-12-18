@@ -104,7 +104,7 @@ export function SchoolEventsView() {
 
   return (
     <PullToRefresh onRefresh={() => load(true)}>
-    <div className="space-y-3">
+    <div className="space-y-3" data-program={program}>
       <AppHeader
         title={t.title}
         subtitle={data ? `${t.updated} ${fmtTime(new Date(data.generatedAt).toISOString(), t.locale)}` : undefined}
@@ -187,13 +187,24 @@ export function SchoolEventsView() {
   );
 }
 
-/** One event: status + dates + place on one line, name, our team chips. */
-function EventRow({ item, mine, t }: { item: SchoolEventItem; mine: boolean; t: MonitorText }) {
+/** One event: status + dates + place on one line, name, team chips. Shared
+ *  by the monitor home and team search (`href` overrides the link). */
+export function EventRow({
+  item,
+  mine = false,
+  href,
+  t,
+}: {
+  item: SchoolEventItem;
+  mine?: boolean;
+  href?: string;
+  t: MonitorText;
+}) {
   const { event, timing, teams } = item;
   return (
-    <li>
+    <li data-program={item.program}>
       <Link
-        href={mine ? `/school/${event.id}?mine=1` : `/school/${event.id}`}
+        href={href ?? (mine ? `/school/${event.id}?mine=1` : `/school/${event.id}`)}
         className={cn(
           "flex items-center gap-2 rounded-lg border px-3 py-2.5 transition-colors",
           timing === "live" && "state-active border-2",

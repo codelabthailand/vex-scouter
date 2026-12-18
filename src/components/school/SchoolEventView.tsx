@@ -120,7 +120,7 @@ export function SchoolEventView({
 
   return (
     <PullToRefresh onRefresh={() => load(true)}>
-    <div className="space-y-3">
+    <div className="space-y-3" data-program={data?.program}>
       <AppHeader
         back="/school"
         title={data?.event.name ?? t.loadingEvent}

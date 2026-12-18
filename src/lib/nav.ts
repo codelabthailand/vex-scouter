@@ -1,12 +1,9 @@
 import {
-  BarChart3,
   Cake,
   Settings,
-  Calendar,
+  Search,
   School,
-  ListPlus,
   Star,
-  Trophy,
   User,
   type LucideIcon,
 } from "lucide-react";
@@ -28,10 +25,11 @@ export type NavItem = {
 // current or last-picked league (e.g. "/v5"); we keep "/" here so the entry
 // is meaningful before the user has picked a league.
 export const PRIMARY_NAV: NavItem[] = [
+  // Type any team number → its events → the live event screen (no league pick).
   {
-    href: "/",
-    label: "Events",
-    icon: Calendar,
+    href: "/find",
+    label: "Teams",
+    icon: Search,
     activeFor: ["/events", "/scout", "/iq", "/v5"],
   },
   { href: "/school", label: "My School", icon: School },
@@ -40,10 +38,8 @@ export const PRIMARY_NAV: NavItem[] = [
 ];
 
 // More — grouped under a "More" overflow menu in the bottom tab bar.
+// Rankings live in each event's "Ranking" tab; Compare removed (owner).
 export const TOOLS_NAV: NavItem[] = [
-  { href: "/rankings", label: "Rankings", icon: BarChart3 },
-  { href: "/awards", label: "Compare Awards", icon: Trophy },
-  { href: "/manual", label: "Manual Compare", icon: ListPlus, activeFor: ["/compare"] },
   { href: "/age-check", label: "Age Check", icon: Cake },
   // Coach-monitor settings (teams I coach, text size, theme, language).
   { href: "/settings", label: "Settings", icon: Settings },

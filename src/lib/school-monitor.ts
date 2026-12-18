@@ -8,7 +8,7 @@ import {
 } from "@/lib/robotevents/events";
 import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findCurrentSeason } from "@/lib/robotevents/season";
-import { findProgram, type ProgramCode } from "@/lib/robotevents/programs";
+import { PROGRAMS, findProgram, type ProgramCode } from "@/lib/robotevents/programs";
 import { mapWithConcurrency } from "@/lib/robotevents/pool";
 import type { EventRef, Match, Ranking, Skill } from "@/lib/robotevents/schemas";
 import {
@@ -171,14 +171,26 @@ export function getSchoolEvents(fresh = false): Promise<SchoolEventsResponse> {
 
 /* ───────────── step 2: one event ───────────── */
 
-export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEventDetail> {
-  return detailMemo(String(eventId), fresh, async () => {
+/**
+ * One event, live. Tracks our school's teams there — or, with `track`
+ * (team numbers), exactly those teams: the same monitor works for any team.
+ */
+export function getSchoolEvent(
+  eventId: number,
+  fresh = false,
+  track: string[] = [],
+): Promise<SchoolEventDetail> {
+  const tracked = [...new Set(track.map((n) => n.trim().toUpperCase()).filter(Boolean))].sort();
+  return detailMemo(`${eventId}:${tracked.join(",")}`, fresh, async () => {
     const list = await getSchoolEvents();
     const item = list.events.find((e) => e.event.id === eventId);
-    if (!item) throw new Error("None of our teams is entered in this event");
+    if (!item && !tracked.length) throw new Error("None of our teams is entered in this event");
 
-    const def = findProgram(item.program)!;
-    const [event, season] = await Promise.all([getEvent(eventId), findCurrentSeason(def.id)]);
+    const event = await getEvent(eventId);
+    const program: ProgramCode =
+      item?.program ?? (PROGRAMS.find((p) => p.id === event.program?.id)?.code as ProgramCode) ?? "V5RC";
+    const def = findProgram(program)!;
+    const season = await findCurrentSeason(def.id);
     // Fetch-cache age by the event's state; "fresh" only bites while live.
     const timing = timingOf(event);
     const age = DATA_AGE[timing];
@@ -225,7 +237,22 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
       };
     });
 
-    const teams: TeamAtEvent[] = item.teams.map((team) => {
+    // Who we follow: the tracked numbers (any team at the event) or our school.
+    const followed: SchoolTeam[] = tracked.length
+      ? eventTeams
+          .filter((t) => tracked.includes(t.number.toUpperCase()))
+          .map((t) => ({
+            id: t.id,
+            number: t.number,
+            teamName: t.team_name ?? null,
+            organization: t.organization?.trim() ?? null,
+            grade: t.grade ?? null,
+            country: t.location?.country ?? null,
+            registered: true,
+            program,
+          }))
+      : (item?.teams ?? []);
+    const teams: TeamAtEvent[] = followed.map((team) => {
       const mine = matches
         .filter((m) => m.alliances.some((a) => a.teams?.some((x) => x.team.id === team.id)))
         .sort(playOrder);
@@ -266,7 +293,7 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
     const rankById = new Map(rankings.map((r) => [r.team.id, r.rank]));
     // V5 W/L/T per team (IQ teamwork has no win/loss).
     const recordById = new Map(
-      item.program === "V5RC"
+      program === "V5RC"
         ? rankings.map((r) => [r.team.id, { w: r.wins ?? 0, l: r.losses ?? 0, t: r.ties ?? 0 }])
         : [],
     );
@@ -326,7 +353,7 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
       rankings: rankRows,
       skillsTable,
       event: toInfo(event),
-      program: item.program,
+      program,
       seasonId: season.id,
       timing,
       divisions,
