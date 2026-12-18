@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Clock, MapPin } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Clock, LocateFixed, MapPin } from "lucide-react";
 import { TeamChip } from "@/components/TeamChip";
 import { cn } from "@/lib/utils";
 import { toAlliance } from "@/lib/alliance";
@@ -10,7 +10,7 @@ import type { MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
 import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
 import { fmtDay, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
-import { refOf } from "./match-parts";
+import { SkillsQuota, refOf } from "./match-parts";
 
 /*
  * Extra tabs of the event screen (owner: like the VEX Via app, inside the
@@ -27,16 +27,20 @@ function ScopedChip({
   ctx,
   alliance = "none",
   highlight = false,
+  bare = false,
 }: {
   id: number;
   ctx: ChipCtx;
   alliance?: "red" | "blue" | "none";
   highlight?: boolean;
+  /** Hide rank / W-L-T inside the chip (a table already has those columns). */
+  bare?: boolean;
 }) {
   const { data } = ctx;
+  const ref = refOf(data.teamNames, id);
   return (
     <TeamChip
-      team={refOf(data.teamNames, id)}
+      team={bare ? { ...ref, rank: null, record: null } : ref}
       alliance={alliance}
       highlight={highlight}
       program={data.program}
@@ -173,6 +177,7 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
         {rows.map((r) => (
           <li
             key={`${r.divisionId}:${r.teamId}`}
+            data-our-row={ourIds.has(r.teamId) ? "" : undefined}
             className={cn(
               "flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm",
               ourIds.has(r.teamId) ? "state-active" : "border-transparent",
@@ -180,7 +185,7 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
           >
             <span className="fact w-8 shrink-0 text-right">{r.rank}</span>
             <span className="min-w-0 flex-1">
-              <ScopedChip id={r.teamId} ctx={ctx} />
+              <ScopedChip id={r.teamId} ctx={ctx} bare />
             </span>
             <span className="fact shrink-0 text-muted-foreground">
               {coop ? (r.avgPoints != null ? r.avgPoints.toFixed(1) : "—") : `${r.wins}-${r.losses}-${r.ties}`}
@@ -189,6 +194,7 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">{coop ? t.rankHintIQ : t.rankHintV5}</p>
+      <FindOursButton label={t.findOurs} deps={div} />
     </div>
   );
 }
@@ -204,6 +210,7 @@ export function SkillsTable({ data, ourIds, t }: { data: SchoolEventDetail; ourI
         {data.skillsTable.map((r) => (
           <li
             key={r.teamId}
+            data-our-row={ourIds.has(r.teamId) ? "" : undefined}
             className={cn(
               "flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm",
               ourIds.has(r.teamId) ? "state-active" : "border-transparent",
@@ -211,18 +218,58 @@ export function SkillsTable({ data, ourIds, t }: { data: SchoolEventDetail; ourI
           >
             <span className="fact w-8 shrink-0 text-right">{r.rank}</span>
             <span className="min-w-0 flex-1">
-              <ScopedChip id={r.teamId} ctx={ctx} />
+              <ScopedChip id={r.teamId} ctx={ctx} bare />
             </span>
             <span className="shrink-0 text-right">
               <span className="fact block">{r.total}</span>
               <span className="block text-[11px] text-muted-foreground">
-                D {r.driver ?? "—"} / P {r.programming ?? "—"} · ×{r.attempts}
+                <SkillsQuota
+                  d={r.driverAttempts}
+                  p={r.programmingAttempts}
+                  driver={r.driver}
+                  programming={r.programming}
+                />
               </span>
             </span>
           </li>
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">{t.skillsHint}</p>
+      <FindOursButton label={t.findOurs} />
     </div>
+  );
+}
+
+/**
+ * Floating button: scroll to our team's row (rows marked data-our-row);
+ * each tap jumps to the next of ours, then wraps around.
+ */
+function FindOursButton({ label, deps }: { label: string; deps?: unknown }) {
+  const [i, setI] = useState(0);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      setCount(document.querySelectorAll("[data-our-row]").length);
+      setI(0);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [deps]);
+  if (!count) return null;
+  const go = () => {
+    const rows = document.querySelectorAll<HTMLElement>("[data-our-row]");
+    const el = rows[i % rows.length];
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setI((n) => (n + 1) % rows.length);
+  };
+  return (
+    <button
+      type="button"
+      onClick={go}
+      className="fixed bottom-24 right-4 z-30 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg"
+    >
+      <LocateFixed className="h-4 w-4" />
+      {label}
+      {count > 1 && <span className="fact text-xs">{(i % count) + 1}/{count}</span>}
+    </button>
   );
 }

@@ -317,6 +317,8 @@ export function getSchoolEvent(eventId: number, fresh = false): Promise<SchoolEv
         driver: r.driver,
         programming: r.programming,
         attempts: r.attempts,
+        driverAttempts: r.driverAttempts,
+        programmingAttempts: r.programmingAttempts,
       }));
 
     return {

@@ -17,7 +17,8 @@ import {
   readLocal,
   writeLocal,
 } from "@/lib/school-match";
-import { LiveDot, ProgramLogo, RefreshButton } from "./parts";
+import { LiveDot, ProgramLogo } from "./parts";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import { RankTable, SkillsTable, TimeView } from "./event-tabs";
 import { AppHeader } from "@/components/AppHeader";
 import { cn } from "@/lib/utils";
@@ -53,7 +54,7 @@ export function SchoolEventView({
   const cacheKey = `vex-scout:school-event:${eventId}`;
   const [data, setData] = useState<SchoolEventDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(
@@ -118,6 +119,7 @@ export function SchoolEventView({
   const ourIds = useMemo(() => new Set((data?.teams ?? []).map((x) => x.team.id)), [data]);
 
   return (
+    <PullToRefresh onRefresh={() => load(true)}>
     <div className="space-y-3">
       <AppHeader
         back="/school"
@@ -135,7 +137,6 @@ export function SchoolEventView({
             </span>
           )
         }
-        action={<RefreshButton loading={loading} onClick={() => void load(true)} label={t.refresh} />}
       />
 
       {error && !data && <ErrorAlert message={error} size="md" />}
@@ -207,6 +208,7 @@ export function SchoolEventView({
         </MatchScope.Provider>
       )}
     </div>
+    </PullToRefresh>
   );
 }
 

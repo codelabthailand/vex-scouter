@@ -77,7 +77,13 @@ type EventMatches =
       teamId: number;
       matches: Match[];
       teamInfo: Record<string, TeamRef>;
-      skills: { total: number; attempts: number } | null;
+      skills: {
+        total: number;
+        driver: number | null;
+        programming: number | null;
+        driverAttempts: number;
+        programmingAttempts: number;
+      } | null;
       queue: { matchId: number; ahead: number; eta: string | null } | null;
     }
   | { error: string };
@@ -86,6 +92,12 @@ type EventMatches =
 // (React Compiler memoises reads of a plain Map).
 const profileCache = new Map<string, Profile>();
 const eventCache = new Map<string, EventMatches>();
+
+/** Drop cached stats of one team (pull-to-refresh on the team screen). */
+export function clearTeamStatsCache(t: TeamStatsTarget) {
+  profileCache.delete(`${t.program}:${t.number}:${t.seasonId ?? ""}`);
+  if (t.eventId) eventCache.delete(`${t.eventId}:${t.program}:${t.number}`);
+}
 
 /** The team's own ref (flag, name, rank, W/L/T) from the event roster. */
 export function selfRef(target: TeamStatsTarget, extra?: Record<string, TeamRef>): TeamRef {

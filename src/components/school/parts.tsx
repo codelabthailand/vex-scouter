@@ -1,6 +1,5 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ProgramCode } from "@/lib/robotevents/programs";
 import { SCHOOL_PROGRAMS } from "@/lib/school";
@@ -56,28 +55,5 @@ export function ProgramTabs({
         );
       })}
     </div>
-  );
-}
-
-/** Round refresh icon button for an AppHeader action. */
-export function RefreshButton({
-  loading,
-  onClick,
-  label,
-}: {
-  loading: boolean;
-  onClick: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={loading}
-      aria-label={label}
-      className="flex h-10 w-10 items-center justify-center rounded-full text-primary hover:bg-muted disabled:opacity-60"
-    >
-      <RefreshCw className={cn("h-5 w-5", loading && "animate-spin")} />
-    </button>
   );
 }

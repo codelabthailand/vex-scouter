@@ -12,7 +12,8 @@ import type { ProgramCode } from "@/lib/robotevents/programs";
 import { SCHOOL_PROGRAMS, type SchoolEventItem, type SchoolEventsResponse } from "@/lib/school";
 import { fmtRange, fmtTime, readLocal, writeLocal } from "@/lib/school-match";
 import { useMonitorSettings } from "@/lib/monitor-settings";
-import { LiveDot, ProgramTabs, RefreshButton } from "./parts";
+import { LiveDot, ProgramTabs } from "./parts";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import { useSwipe } from "@/hooks/useSwipe";
 import { TeamChip } from "@/components/TeamChip";
 import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
@@ -34,7 +35,7 @@ export function SchoolEventsView() {
   const { settings } = useMonitorSettings();
   const [data, setData] = useState<SchoolEventsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   const [program, setProgram] = useState<ProgramCode>("VIQRC");
   const [showPast, setShowPast] = useState(false);
   const [mode, setMode] = useState<Mode>("school");
@@ -102,11 +103,11 @@ export function SchoolEventsView() {
   }, [data, program, filterMine, mine]);
 
   return (
+    <PullToRefresh onRefresh={() => load(true)}>
     <div className="space-y-3">
       <AppHeader
         title={t.title}
         subtitle={data ? `${t.updated} ${fmtTime(new Date(data.generatedAt).toISOString(), t.locale)}` : undefined}
-        action={<RefreshButton loading={loading} onClick={() => void load(true)} label={t.refresh} />}
       />
 
       {/* Filters on one row: program (logos) · my teams / whole school. */}
@@ -182,6 +183,7 @@ export function SchoolEventsView() {
         </>
       )}
     </div>
+    </PullToRefresh>
   );
 }
 

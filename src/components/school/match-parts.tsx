@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { otherAlliance, toAlliance } from "@/lib/alliance";
 import type { MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
-import { fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, sideOf } from "@/lib/school-match";
+import { SKILLS_QUOTA, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, sideOf } from "@/lib/school-match";
 
 /*
  * Match building blocks shared by the coach monitor and the team-stats
@@ -285,7 +285,13 @@ export function EventStats({
 }: {
   matches: Match[];
   teamId: number;
-  skills?: { total: number; attempts: number } | null;
+  skills?: {
+    total: number;
+    driver: number | null;
+    programming: number | null;
+    driverAttempts: number;
+    programmingAttempts: number;
+  } | null;
   t: MonitorText;
   className?: string;
 }) {
@@ -303,7 +309,23 @@ export function EventStats({
   items.push({
     key: "skills",
     label: t.skills,
-    value: skills ? `${skills.total} (${t.skillsTries(skills.attempts)})` : "—",
+    value: skills ? (
+      <>
+        {skills.total}{" "}
+        <span className="text-xs font-normal">
+          (
+          <SkillsQuota
+            d={skills.driverAttempts}
+            p={skills.programmingAttempts}
+            driver={skills.driver}
+            programming={skills.programming}
+          />
+          )
+        </span>
+      </>
+    ) : (
+      "—"
+    ),
   });
   return (
     <div className={cn("flex flex-wrap items-center gap-y-0.5", className)}>
@@ -315,5 +337,29 @@ export function EventStats({
         </span>
       ))}
     </div>
+  );
+}
+
+/** Skills best/attempts per type: "D 138/1 · P 80/1" (score / tries used). */
+export function SkillsQuota({
+  d,
+  p,
+  driver,
+  programming,
+}: {
+  d: number;
+  p: number;
+  driver?: number | null;
+  programming?: number | null;
+}) {
+  const part = (label: string, score: number | null | undefined, n: number) => (
+    <span className={cn(n >= SKILLS_QUOTA && "text-muted-foreground")}>
+      {label} {score ?? "—"}/{n}
+    </span>
+  );
+  return (
+    <span className="whitespace-nowrap">
+      {part("D", driver, d)} · {part("P", programming, p)}
+    </span>
   );
 }

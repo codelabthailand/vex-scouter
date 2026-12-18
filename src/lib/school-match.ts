@@ -109,13 +109,21 @@ export function writeLocal(key: string, value: unknown): void {
 }
 
 /** One team's skills at an event: best driver/programming, attempts, rank. */
-export function summarizeSkills(rows: Skill[]): {
+/** Skills attempts allowed per type (driver / programming) at an event. */
+export const SKILLS_QUOTA = 3;
+
+export type SkillsSummary = {
   driver: number | null;
   programming: number | null;
   total: number;
   attempts: number;
+  /** Attempts used per type — each has its own quota (SKILLS_QUOTA). */
+  driverAttempts: number;
+  programmingAttempts: number;
   rank: number | null;
-} | null {
+};
+
+export function summarizeSkills(rows: Skill[]): SkillsSummary | null {
   if (!rows.length) return null;
   const best = (type: string) => {
     const r = rows.filter((x) => String(x.type).toLowerCase() === type);
@@ -124,11 +132,17 @@ export function summarizeSkills(rows: Skill[]): {
   const driver = best("driver");
   const programming = best("programming");
   const ranks = rows.map((x) => x.rank).filter((x): x is number => x != null);
+  const tries = (type: string) =>
+    rows.filter((x) => String(x.type).toLowerCase() === type).reduce((n, x) => n + (x.attempts ?? 0), 0);
+  const driverAttempts = tries("driver");
+  const programmingAttempts = tries("programming");
   return {
     driver,
     programming,
     total: (driver ?? 0) + (programming ?? 0),
-    attempts: rows.reduce((n, x) => n + (x.attempts ?? 0), 0),
+    attempts: driverAttempts + programmingAttempts,
+    driverAttempts,
+    programmingAttempts,
     rank: ranks.length ? Math.min(...ranks) : null,
   };
 }

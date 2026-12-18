@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
-import { TeamStatsBody, selfRef, type TeamStatsTarget } from "@/components/TeamStats";
+import { TeamStatsBody, clearTeamStatsCache, selfRef, type TeamStatsTarget } from "@/components/TeamStats";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import type { SchoolEventDetail } from "@/lib/school";
 import { readLocal } from "@/lib/school-match";
 
@@ -43,14 +44,22 @@ export function SchoolTeamView({
     names: cached?.teamNames,
   };
 
+  // Pull to refresh: drop this team's cache and remount the body (refetch).
+  const [rev, setRev] = useState(0);
+  const refresh = async () => {
+    clearTeamStatsCache(target);
+    setRev((n) => n + 1);
+    await new Promise((r) => setTimeout(r, 800));
+  };
+
   return (
-    <>
+    <PullToRefresh onRefresh={refresh}>
       <AppHeader
         back
         title={<TeamChip team={selfRef(target, roster)} variant="plain" />}
         subtitle={cached?.event.name}
       />
-      <TeamStatsBody key={number} target={target} onRoster={setRoster} />
-    </>
+      <TeamStatsBody key={`${number}:${rev}`} target={target} onRoster={setRoster} />
+    </PullToRefresh>
   );
 }

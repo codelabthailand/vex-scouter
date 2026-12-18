@@ -98,6 +98,8 @@ export type EventSkills = {
   total: number;
   /** Attempts used (driver + programming). */
   attempts: number;
+  driverAttempts: number;
+  programmingAttempts: number;
   /** Skills rank at the event (lower = better). */
   rank: number | null;
 };
@@ -139,4 +141,6 @@ export type SkillsRow = {
   driver: number | null;
   programming: number | null;
   attempts: number;
+  driverAttempts: number;
+  programmingAttempts: number;
 };
