@@ -1,16 +1,12 @@
-import { AppShell, PageHeader } from "@/components/AppShell";
-import { WatchingView } from "@/components/WatchingView";
+import { AppShell } from "@/components/AppShell";
+import { FavoritesView } from "@/components/school/FavoritesView";
 
 export const dynamic = "force-dynamic";
 
 export default function WatchingPage() {
   return (
-    <AppShell maxWidth="5xl">
-      <PageHeader
-        title="Favorites"
-        subtitle="Teams you've starred — quick access to their season stats."
-      />
-      <WatchingView />
+    <AppShell maxWidth="app" bare>
+      <FavoritesView />
     </AppShell>
   );
 }

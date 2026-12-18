@@ -30,8 +30,14 @@ export function FindTeamView() {
   const [recent, setRecent] = useState<string[]>([]);
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => setRecent(readLocal<string[]>(RECENT_KEY) ?? []));
+    const id = requestAnimationFrame(() => {
+      setRecent(readLocal<string[]>(RECENT_KEY) ?? []);
+      // /find?q=2989A (from Favorites) → search straight away.
+      const q0 = new URLSearchParams(window.location.search).get("q");
+      if (q0) void search(q0);
+    });
     return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const search = async (raw: string) => {

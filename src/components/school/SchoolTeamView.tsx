@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
+import { Star } from "lucide-react";
+import { useWatchlist } from "@/lib/watchlist";
+import { prefetchFavStats } from "@/lib/fav-stats";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
 import { TeamStatsBody, clearTeamStatsCache, selfRef, type TeamStatsTarget } from "@/components/TeamStats";
 import { PullToRefresh } from "@/components/PullToRefresh";
@@ -35,6 +38,8 @@ export function SchoolTeamView({
     return () => cancelAnimationFrame(id);
   }, [eventId]);
   const [roster, setRoster] = useState<Record<string, TeamRef>>({});
+  const { has, toggle } = useWatchlist();
+  const starred = has(number, program);
   const target: TeamStatsTarget = {
     number,
     program,
@@ -57,6 +62,26 @@ export function SchoolTeamView({
       <div data-program={program}>
       <AppHeader
         back
+        action={
+          <button
+            type="button"
+            aria-label="favorite"
+            onClick={() => {
+              // Starring → load its stats in the background for Favorites.
+              if (!starred) void prefetchFavStats(program, number);
+              toggle({
+                // Team id from the event roster (Favorites uses it for season stats).
+                teamId: Number(Object.entries({ ...roster, ...(target.names ?? {}) }).find(([, r]) => r.number === number)?.[0]) || null,
+                teamNumber: number,
+                teamName: selfRef(target, roster).name ?? null,
+                program,
+              });
+            }}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-primary hover:bg-muted"
+          >
+            <Star className={starred ? "h-5 w-5 fill-current" : "h-5 w-5"} />
+          </button>
+        }
         title={<TeamChip team={selfRef(target, roster)} variant="plain" />}
         subtitle={cached?.event.name}
       />
