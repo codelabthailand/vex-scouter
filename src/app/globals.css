@@ -30,6 +30,10 @@
   --color-tier-silver: #8a8a8a;
   --color-tier-bronze: #a0632a;
 
+  /* VEX alliance sides — used by AllianceTone / TeamChip (src/lib/alliance.ts). */
+  --color-alliance-red: #e5383b;
+  --color-alliance-blue: #2563eb;
+
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
 

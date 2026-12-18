@@ -15,12 +15,13 @@ import {
 export async function getTeamEvents(
   teamId: number,
   seasonId: number,
+  revalidate = 60 * 60,
 ): Promise<EventRef[]> {
   return reGetAllPaged(
     `/teams/${teamId}/events`,
     { "season[]": seasonId },
     EventRefSchema,
-    { revalidate: 60 * 60, tags: [`team:${teamId}`, `team:${teamId}:events`] },
+    { revalidate, tags: [`team:${teamId}`, `team:${teamId}:events`] },
     5,
   );
 }
@@ -196,4 +197,26 @@ export async function getDivisionRankings(
     },
     5,
   );
+}
+
+// Every match in every division of an event (one call per division, ≤2 pages).
+// Used by the coach monitor to see where the field is and count the queue.
+// `revalidate` 0 = bypass the data cache.
+export async function getEventMatches(
+  event: EventRef,
+  revalidate = 30,
+): Promise<Match[]> {
+  const divisions = event.divisions ?? [];
+  const perDivision = await Promise.all(
+    divisions.map((d) =>
+      reGetAllPaged(
+        `/events/${event.id}/divisions/${d.id}/matches`,
+        {},
+        MatchSchema,
+        { revalidate, tags: [`event:${event.id}`, `event:${event.id}:matches`] },
+        10,
+      ).catch(() => [] as Match[]),
+    ),
+  );
+  return perDivision.flat();
 }

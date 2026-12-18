@@ -1,0 +1,144 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+/*
+ * Coach-monitor copy — ONE dictionary per language. Thai is the default;
+ * English is ready for the language switch. Add a key here, never inline text.
+ */
+
+export type Lang = "th" | "en";
+
+const th = {
+  locale: "th-TH",
+  title: "มอนิเตอร์ทีม CodeLab",
+  subtitle: "เลือกงานแข่ง แล้วติดตามทีมเราแบบสด — แมตช์ถัดไป คิว สนาม และคะแนน",
+  updated: "อัปเดต",
+  refresh: "รีเฟรช",
+  myTeam: "ทีมของฉัน",
+  wholeSchool: "ทั้งโรงเรียน",
+  pickTeam: "เลือกทีมของคุณด้านบน",
+  loadingEvents: "กำลังโหลดงานแข่ง…",
+  loadingEvent: "กำลังโหลดข้อมูลงานแข่ง…",
+  noEvents: "ยังไม่มีงานแข่งที่กำลังแข่งหรือกำลังจะมาถึง",
+  showPast: "ดูงานที่ผ่านมา",
+  hidePast: "ซ่อนงานที่ผ่านมา",
+  live: "กำลังแข่ง",
+  events: "งานแข่ง",
+  fullEvent: "ดูงานแข่งทั้งหมด →",
+  fieldNow: "สนามแข่งถึง",
+  notStarted: "ยังไม่เริ่ม",
+  behind: (m: number) => `ช้ากว่ากำหนด ${m} นาที`,
+  ahead: (m: number) => `เร็วกว่ากำหนด ${m} นาที`,
+  onTime: "ตรงเวลา",
+  matchesDone: (d: number, t: number) => `แข่งแล้ว ${d}/${t} แมตช์`,
+  noOurTeams: "ไม่มีทีมเราในงานนี้",
+  rank: "อันดับ",
+  next: "ถัดไป",
+  last: "ล่าสุด",
+  upNext: "คิวต่อไป!",
+  matchesAhead: (n: number) => `อีก ${n} คิว`,
+  noMoreMatches: "แข่งครบทุกแมตช์แล้ว",
+  scheduleNotOut: "ยังไม่ประกาศตารางแข่ง",
+  waitingScore: "รอคะแนน",
+  pts: "คะแนน",
+  partner: "คู่ทีม",
+  with: "ฝั่งเรา",
+  vs: "คู่แข่ง",
+  played: "แข่งแล้ว",
+  wlt: "ชนะ-แพ้-เสมอ",
+  avg: "เฉลี่ย",
+  allMatches: (n: number) => `ตารางแข่งทั้งหมด · ${n} แมตช์`,
+  seeAllTeams: "ดูทีมเราทั้งหมดในงานนี้ →",
+  win: "ชนะ",
+  loss: "แพ้",
+  tie: "เสมอ",
+  inMin: (m: number) => `อีก ${m} นาที`,
+  inHour: (h: number, m: number) => `อีก ${h} ชม. ${m} นาที`,
+  now: "ตอนนี้",
+  minAgo: (m: number) => `${m} นาทีที่แล้ว`,
+};
+
+const en: typeof th = {
+  locale: "en-GB",
+  title: "CodeLab team monitor",
+  subtitle: "Pick an event to follow our teams live — next match, queue, field and scores.",
+  updated: "Updated",
+  refresh: "Refresh",
+  myTeam: "My team",
+  wholeSchool: "Whole school",
+  pickTeam: "Pick your team above.",
+  loadingEvents: "Loading our events…",
+  loadingEvent: "Loading event…",
+  noEvents: "No live or upcoming events for our teams.",
+  showPast: "Show past events",
+  hidePast: "Hide past events",
+  live: "LIVE",
+  events: "Events",
+  fullEvent: "Full event →",
+  fieldNow: "Field now",
+  notStarted: "Not started",
+  behind: (m) => `${m} min behind`,
+  ahead: (m) => `${m} min ahead`,
+  onTime: "on time",
+  matchesDone: (d, t) => `${d}/${t} matches`,
+  noOurTeams: "None of our teams is in this event.",
+  rank: "Rank",
+  next: "Next",
+  last: "Last",
+  upNext: "UP NEXT",
+  matchesAhead: (n) => `${n} match${n !== 1 ? "es" : ""} ahead`,
+  noMoreMatches: "No more matches scheduled",
+  scheduleNotOut: "Schedule not published yet",
+  waitingScore: "waiting for score",
+  pts: "pts",
+  partner: "Partner",
+  with: "With",
+  vs: "vs",
+  played: "Played",
+  wlt: "W-L-T",
+  avg: "Avg",
+  allMatches: (n) => `All matches · ${n}`,
+  seeAllTeams: "See all our teams at this event →",
+  win: "W",
+  loss: "L",
+  tie: "T",
+  inMin: (m) => `in ${m} min`,
+  inHour: (h, m) => `in ${h} h ${m} min`,
+  now: "now",
+  minAgo: (m) => `${m} min ago`,
+};
+
+export type MonitorText = typeof th;
+const DICT: Record<Lang, MonitorText> = { th, en };
+
+const KEY = "vex-scout:lang";
+const EVENT = "vex-scout:lang-changed";
+
+/** Current monitor language (Thai by default) + setter shared across the page. */
+export function useMonitorText(): { t: MonitorText; lang: Lang; setLang: (l: Lang) => void } {
+  const [lang, setState] = useState<Lang>("th");
+  useEffect(() => {
+    const read = () => {
+      try {
+        const v = window.localStorage.getItem(KEY);
+        setState(v === "en" ? "en" : "th");
+      } catch {
+        setState("th");
+      }
+    };
+    read();
+    window.addEventListener(EVENT, read);
+    return () => window.removeEventListener(EVENT, read);
+  }, []);
+  const setLang = useCallback((l: Lang) => {
+    try {
+      window.localStorage.setItem(KEY, l);
+    } catch {
+      // ignore
+    }
+    setState(l);
+    window.dispatchEvent(new CustomEvent(EVENT));
+  }, []);
+  return { t: DICT[lang], lang, setLang };
+}

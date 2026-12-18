@@ -1,4 +1,5 @@
 import type { ProgramCode } from "@/lib/robotevents/programs";
+import type { Match } from "@/lib/robotevents/schemas";
 
 /**
  * Our school's team numbers — one place to edit. A prefix covers every
@@ -11,8 +12,92 @@ export const SCHOOL_PREFIXES: { program: ProgramCode; prefixes: string[] }[] = [
   { program: "V5RC", prefixes: ["2989"] },
 ];
 
+/** Monitor tabs, in order. Logos copied from codelab-school-supa/public/vex. */
+export const SCHOOL_PROGRAMS: { program: ProgramCode; label: string; logo: string }[] = [
+  { program: "VIQRC", label: "VEX IQ", logo: "/logos/vex-iq.svg" },
+  { program: "V5RC", label: "VEX V5", logo: "/logos/vex-v5.svg" },
+];
+
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
 export function expandPrefix(prefix: string): string[] {
   return LETTERS.map((l) => `${prefix}${l}`);
 }
+
+export type SchoolTeam = {
+  id: number;
+  number: string;
+  teamName: string | null;
+  organization: string | null;
+  grade: string | null;
+  country: string | null;
+  registered: boolean;
+  program: ProgramCode;
+};
+
+export type EventTiming = "live" | "upcoming" | "past";
+
+export type SchoolEventInfo = {
+  id: number;
+  name: string;
+  start: string | null;
+  end: string | null;
+  city: string | null;
+  country: string | null;
+};
+
+/** Step 1 — events our teams are entered in. */
+export type SchoolEventItem = {
+  event: SchoolEventInfo;
+  program: ProgramCode;
+  timing: EventTiming;
+  teams: SchoolTeam[];
+};
+
+export type SchoolEventsResponse = {
+  generatedAt: number;
+  events: SchoolEventItem[];
+};
+
+/** Where the field is in one division right now. */
+export type DivisionNow = {
+  id: number;
+  name: string;
+  /** Last match the field started. */
+  current: { label: string; field: string | null; started: string } | null;
+  /** current.started − current.scheduled, minutes (+ = behind schedule). */
+  delayMin: number | null;
+  total: number;
+  done: number;
+};
+
+export type TeamAtEvent = {
+  team: SchoolTeam;
+  divisionId: number | null;
+  rank: {
+    rank: number;
+    wins: number | null;
+    losses: number | null;
+    ties: number | null;
+    avgPoints: number | null;
+  } | null;
+  /** This team's matches, in play order. */
+  matches: Match[];
+  /** Matches still to start in the division before our next one. */
+  ahead: number | null;
+  /** Next match's scheduled time pushed by the division delay. */
+  eta: string | null;
+};
+
+/** Step 2 — one event, our teams in it. */
+export type SchoolEventDetail = {
+  generatedAt: number;
+  event: SchoolEventInfo;
+  program: ProgramCode;
+  seasonId: number;
+  timing: EventTiming;
+  divisions: DivisionNow[];
+  teams: TeamAtEvent[];
+  /** id → number/name/country/rank for every team at the event (TeamChip). */
+  teamNames: Record<string, import("@/components/TeamChip").TeamRef>;
+};

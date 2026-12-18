@@ -1,0 +1,109 @@
+import type { Match } from "@/lib/robotevents/schemas";
+
+/*
+ * Match helpers shared by the monitor server code and the UI (no server deps).
+ */
+
+/** Started on the field, or already has a score. */
+export function matchStarted(m: Match): boolean {
+  if (m.started || m.scored) return true;
+  return m.alliances.some((a) => (a.score ?? 0) > 0);
+}
+
+export function isCoop(m: Match): boolean {
+  if (m.alliances.length <= 1) return true;
+  return m.alliances.every((a) => (a.teams?.length ?? 0) <= 1);
+}
+
+export function matchLabel(m: Match): string {
+  const p = ["", "P", "Q", "R16", "QF", "SF", "F"][m.round] ?? `R${m.round}`;
+  return m.round <= 2 ? `${p}${m.matchnum}` : `${p}${m.instance ?? 1}-${m.matchnum}`;
+}
+
+export type Side = {
+  partners: number[];
+  opponents: number[];
+  ourColor: "red" | "blue" | null;
+  ourScore: number | null;
+  theirScore: number | null;
+};
+
+/** A match from our team's point of view. IQ: partner only. V5: partner + 2 opponents. */
+export function sideOf(m: Match, teamId: number): Side {
+  const ids = (a: Match["alliances"][number] | undefined) =>
+    (a?.teams ?? []).filter((t) => !t.sitting).map((t) => t.team.id);
+  if (isCoop(m)) {
+    const score = m.alliances.find((a) => a.score != null)?.score ?? null;
+    return {
+      partners: m.alliances.flatMap(ids).filter((id) => id !== teamId),
+      opponents: [],
+      ourColor: null,
+      ourScore: score,
+      theirScore: null,
+    };
+  }
+  const ours = m.alliances.find((a) => a.teams?.some((t) => t.team.id === teamId));
+  const theirs = m.alliances.find((a) => a !== ours);
+  const color = ours?.color === "red" || ours?.color === "blue" ? ours.color : null;
+  return {
+    partners: ids(ours).filter((id) => id !== teamId),
+    opponents: ids(theirs),
+    ourColor: color,
+    ourScore: ours?.score ?? null,
+    theirScore: theirs?.score ?? null,
+  };
+}
+
+export function fmtTime(iso?: string | null, locale?: string): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+}
+
+export function fmtDay(iso?: string | null, locale?: string): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short" });
+}
+
+export function fmtRange(start?: string | null, end?: string | null, locale?: string): string {
+  const a = fmtDay(start, locale);
+  const b = fmtDay(end, locale);
+  return end && a !== b ? `${a} – ${b}` : a;
+}
+
+/** "in 12 min" / "now" / "12 min ago" via the page dictionary; null when > 1 day. */
+export function fmtUntil(
+  iso: string | null | undefined,
+  now: number,
+  t: {
+    inMin: (m: number) => string;
+    inHour: (h: number, m: number) => string;
+    now: string;
+    minAgo: (m: number) => string;
+  },
+): string | null {
+  if (!iso) return null;
+  const min = Math.round((new Date(iso).getTime() - now) / 60_000);
+  if (min < -1) return t.minAgo(-min);
+  if (min <= 1) return t.now;
+  if (min < 60) return t.inMin(min);
+  const h = Math.floor(min / 60);
+  return h < 24 ? t.inHour(h, min % 60) : null;
+}
+
+/** localStorage wrapper: per-viewer snapshot for an instant first paint. */
+export function readLocal<T>(key: string): T | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocal(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // quota / private mode — page still works without it
+  }
+}
