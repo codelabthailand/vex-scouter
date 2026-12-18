@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { useSwipe } from "@/hooks/useSwipe";
 import { useMonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
+import { playOrder } from "@/lib/school-match";
 
 /*
  * Central "open a team's stats".
@@ -281,11 +282,5 @@ function TeamStatsDialog({
 }
 
 function sortMatches(ms: Match[]): Match[] {
-  return [...ms].sort(
-    (a, b) =>
-      new Date(a.scheduled ?? 0).getTime() - new Date(b.scheduled ?? 0).getTime() ||
-      a.round - b.round ||
-      (a.instance ?? 0) - (b.instance ?? 0) ||
-      a.matchnum - b.matchnum,
-  );
+  return [...ms].sort(playOrder);
 }

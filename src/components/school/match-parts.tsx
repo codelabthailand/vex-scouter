@@ -379,7 +379,10 @@ export function EventStats({
   t: MonitorText;
   className?: string;
 }) {
-  const scored = matches.filter(isScored);
+  // Qualification matches only — same basis as the official rank/average
+  // (practice matches made Avg differ from the chip's number).
+  const quals = matches.filter((m) => m.round === 2);
+  const scored = quals.filter(isScored);
   const coop = matches.length ? matches.some(isCoop) : false;
   const pts = scored.map((m) => sideOf(m, teamId).ourScore ?? 0);
   // W/L/T lives in the TeamChip (shared). Word first, then the value; columns split by a thin bar.
@@ -389,7 +392,7 @@ export function EventStats({
         { key: "best", label: t.best, value: pts.length ? Math.max(...pts) : "—" },
       ]
     : [];
-  items.push({ key: "played", label: t.played, value: `${scored.length}/${matches.length}` });
+  items.push({ key: "played", label: t.played, value: `${scored.length}/${quals.length}` });
   items.push({
     key: "skills",
     label: t.skills,

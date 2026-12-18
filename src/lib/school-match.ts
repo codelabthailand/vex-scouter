@@ -15,8 +15,25 @@ export function isCoop(m: Match): boolean {
   return m.alliances.every((a) => (a.teams?.length ?? 0) <= 1);
 }
 
+/**
+ * RobotEvents round codes → label + bracket stage (play order). NOT numeric
+ * order: 3 = QF, 4 = SF, 5 = F, 6 = Round of 16 (added later, so it got 6).
+ */
+export const ROUNDS: Record<number, { code: string; stage: number }> = {
+  1: { code: "P", stage: 0 },
+  2: { code: "Q", stage: 1 },
+  6: { code: "R16", stage: 2 },
+  3: { code: "QF", stage: 3 },
+  4: { code: "SF", stage: 4 },
+  5: { code: "F", stage: 5 },
+};
+/** Play-order position of a round (unknown codes last). */
+export const roundStage = (round: number) => ROUNDS[round]?.stage ?? 9;
+/** Elimination = anything after qualifications. */
+export const isElim = (m: Match) => roundStage(m.round) >= 2;
+
 export function matchLabel(m: Match): string {
-  const p = ["", "P", "Q", "R16", "QF", "SF", "F"][m.round] ?? `R${m.round}`;
+  const p = ROUNDS[m.round]?.code ?? `R${m.round}`;
   return m.round <= 2 ? `${p}${m.matchnum}` : `${p}${m.instance ?? 1}-${m.matchnum}`;
 }
 
@@ -156,9 +173,10 @@ export function summarizeSkills(rows: Skill[]): SkillsSummary | null {
   };
 }
 
+/** Round first (elimination matches often have no scheduled time), then time. */
 export const playOrder = (a: Match, b: Match) =>
-  new Date(a.scheduled ?? 0).getTime() - new Date(b.scheduled ?? 0).getTime() ||
-  a.round - b.round ||
+  roundStage(a.round) - roundStage(b.round) ||
+  new Date(a.scheduled ?? a.started ?? 0).getTime() - new Date(b.scheduled ?? b.started ?? 0).getTime() ||
   (a.instance ?? 0) - (b.instance ?? 0) ||
   a.matchnum - b.matchnum;
 
