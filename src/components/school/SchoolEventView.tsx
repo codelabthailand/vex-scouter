@@ -26,7 +26,8 @@ import { Flag } from "@/components/Flag";
 import { ChevronDown, ChevronRight, Clock, LayoutGrid } from "lucide-react";
 import { teamScreenHref } from "@/components/TeamStats";
 import { cn } from "@/lib/utils";
-import { EventStats, MatchList, MatchScope, NextFacts, PlayedRow, Teams } from "./match-parts";
+import { EventStats, MatchList, MatchScope, NextFacts, PlayedRow, PredictLine, Teams } from "./match-parts";
+import { buildPredictModels } from "@/lib/predict";
 
 const REFRESH_MS = 30_000;
 
@@ -134,6 +135,11 @@ export function SchoolEventView({
   }, [data, team, quick]);
   const single = team && teams.length === 1 ? teams[0] : null;
   const ourIds = useMemo(() => new Set((data?.teams ?? []).map((x) => x.team.id)), [data]);
+  // Win chance on upcoming matches (lib/predict), from every match of the event.
+  const predictModels = useMemo(
+    () => (data ? buildPredictModels(data.allMatches ?? [], data.program === "VIQRC") : null),
+    [data],
+  );
 
   return (
     <PullToRefresh onRefresh={() => load(true)}>
@@ -173,6 +179,7 @@ export function SchoolEventView({
             eventId: data.event.id,
             eventName: data.event.name,
             names: data.teamNames,
+            predict: predictModels,
           }}
         >
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -316,6 +323,7 @@ function TeamCard({
               t={t}
             />
             <Teams match={next} teamId={team.id} t={t} />
+            <PredictLine match={next} t={t} />
           </div>
         ) : (
           <div className="text-sm text-muted-foreground">{matches.length ? t.noMoreMatches : t.scheduleNotOut}</div>

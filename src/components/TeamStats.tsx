@@ -9,6 +9,7 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { ProfileResult, type ProfileData } from "@/components/TeamProfileResult";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
 import { EventStats, MatchList, MatchScope } from "@/components/school/match-parts";
+import type { PredictModels } from "@/lib/predict";
 import { cn } from "@/lib/utils";
 import { useSwipe } from "@/hooks/useSwipe";
 import { useMonitorText } from "@/lib/i18n/monitor";
@@ -94,6 +95,8 @@ type EventMatches =
       teamId: number;
       matches: Match[];
       teamInfo: Record<string, TeamRef>;
+      /** lib/predict models (absent in responses cached before it existed). */
+      predict?: PredictModels;
       skills: {
         total: number;
         driver: number | null;
@@ -230,6 +233,7 @@ export function TeamStatsBody({
               eventId: target.eventId,
               eventName: target.eventName,
               names: roster,
+              predict: ev.predict,
             }}
           >
             {ev.matches.length ? (

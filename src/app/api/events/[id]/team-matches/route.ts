@@ -3,6 +3,7 @@ import { loadEventData } from "@/lib/event-cache";
 import { matchStarted, playOrder, queueFor, summarizeSkills } from "@/lib/school-match";
 import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findProgram } from "@/lib/robotevents/programs";
+import { buildPredictModels } from "@/lib/predict";
 
 // One team at one event: its matches, queue/ETA, event skills, plus
 // `teamInfo` { id → number, name, country, rank, record } for every team at
@@ -88,9 +89,15 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const next = matches.find((m) => !matchStarted(m));
     const queue = next && data.matches.length ? { matchId: next.id, ...queueFor(data.matches, next) } : null;
 
+    // Win chance / expected score for its upcoming matches (lib/predict) — this division only.
+    const predict = buildPredictModels(
+      data.matches.filter((m) => !divisionId || m.division?.id === divisionId),
+      programCode === "VIQRC",
+    );
+
     mark("total", t0);
     return NextResponse.json(
-      { teamId, matches, teamInfo, skills, queue },
+      { teamId, matches, teamInfo, skills, queue, predict },
       { headers: { "Server-Timing": marks.join(", ") } },
     );
   } catch (err) {

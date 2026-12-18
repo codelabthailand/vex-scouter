@@ -9,7 +9,7 @@ import type { Match } from "@/lib/robotevents/schemas";
 
 export type PowerRating = { opr: number; dpr: number | null; ccwm: number | null };
 
-const scored = (m: Match) => !!m.scored || m.alliances.some((a) => (a.score ?? 0) > 0);
+export const scored = (m: Match) => !!m.scored || m.alliances.some((a) => (a.score ?? 0) > 0);
 
 /** Solve (AᵀA + λI) x = Aᵀb; rows = team-index lists, λ keeps it solvable early on. */
 function solve(rows: number[][], b: number[], n: number): number[] {

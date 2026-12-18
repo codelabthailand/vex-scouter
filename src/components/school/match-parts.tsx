@@ -1,7 +1,10 @@
 "use client";
 
-import { createContext, useContext } from "react";
-import { Clock, Handshake, Hourglass, MapPin, Swords } from "lucide-react";
+import { createContext, useContext, useState } from "react";
+import Link from "next/link";
+import { ChevronRight, CircleHelp, Clock, Handshake, Hourglass, MapPin, Swords } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { predictMatch, type PredictModels, type Prediction } from "@/lib/predict";
 import { useNow } from "@/hooks/useNow";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
 import { cn } from "@/lib/utils";
@@ -25,6 +28,8 @@ export type MatchScopeValue = {
   eventId?: number;
   eventName?: string;
   names: TeamNames;
+  /** OPR models per division (lib/predict) → win chance on upcoming matches. */
+  predict?: PredictModels | null;
 };
 
 export const MatchScope = createContext<MatchScopeValue>({ names: {} });
@@ -54,6 +59,146 @@ function ScopedChip({
       eventName={s.eventName}
       eventNames={s.names}
     />
+  );
+}
+
+/* ───────────── Prediction (owner: summary on the card, tap → details) ───────────── */
+
+const pct = (p: number) => `${Math.round(p * 100)}%`;
+
+/** Red|blue bar sized by the win chance. */
+function WinBar({ pRed, className }: { pRed: number; className?: string }) {
+  const w = Math.round(Math.min(0.97, Math.max(0.03, pRed)) * 100);
+  return (
+    <span className={cn("flex h-1.5 w-full overflow-hidden rounded-full", className)}>
+      <span className="bg-alliance-red" style={{ width: `${w}%` }} />
+      <span className="flex-1 bg-alliance-blue" />
+    </span>
+  );
+}
+
+/** Headline of a prediction: "Red favored · 62%" / "Expected ~180 pts" / not enough data. */
+function predText(p: Prediction, t: MonitorText): string {
+  if (!p.enough) return t.predLow;
+  if (p.coop) return p.expected != null ? t.predExpected(p.expected, p.sigma) : t.predLow;
+  if (p.pRed == null) return t.predLow;
+  return p.pRed >= 0.5 ? t.predFavored(t.predRed, pct(p.pRed)) : t.predFavored(t.predBlue, pct(1 - p.pRed));
+}
+
+/** One line under an upcoming match: bar + headline; tap → MatchSheet. */
+export function PredictLine({ match, t }: { match: Match; t: MonitorText }) {
+  const s = useContext(MatchScope);
+  const [open, setOpen] = useState(false);
+  const p = predictMatch(s.predict, match);
+  if (!p) return null;
+  const side = !p.coop && p.enough && p.pRed != null ? (p.pRed >= 0.5 ? "text-alliance-red" : "text-alliance-blue") : "text-muted-foreground";
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-2 flex w-full items-center gap-2 text-left text-sm"
+      >
+        <span className="text-muted-foreground">{p.coop ? "" : t.predWinChance}</span>
+        {!p.coop && p.enough && p.pRed != null && <WinBar pRed={p.pRed} className="max-w-24 flex-1" />}
+        <span className={cn("min-w-0 flex-1 truncate font-semibold", side)}>{predText(p, t)}</span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </button>
+      <MatchSheet match={match} p={p} open={open} onOpenChange={setOpen} t={t} />
+    </>
+  );
+}
+
+/** Match details: time · field, win chance, each team's rank / record / OPR. */
+function MatchSheet({
+  match,
+  p,
+  open,
+  onOpenChange,
+  t,
+}: {
+  match: Match;
+  p: Prediction;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  t: MonitorText;
+}) {
+  const s = useContext(MatchScope);
+  const model = s.predict?.[String(match.division?.id ?? 0)];
+  const sides = p.coop
+    ? [{ color: "none" as const, ids: match.alliances.flatMap((a) => (a.teams ?? []).map((x) => x.team.id)) }]
+    : (["red", "blue"] as const).map((c) => ({
+        color: c,
+        ids: (match.alliances.find((a) => a.color?.toLowerCase() === c)?.teams ?? []).map((x) => x.team.id),
+      }));
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <div className="min-w-0 space-y-4">
+          <div className="pr-8">
+            <DialogTitle className="text-lg">
+              <span className="font-mono">{matchLabel(match)}</span> · {t.predUpcoming}
+            </DialogTitle>
+            <div className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+              {match.scheduled && <span className="fact">{fmtTime(match.scheduled, t.locale)}</span>}
+              {match.field && <span>{match.field}</span>}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {!p.coop && p.enough && p.pRed != null ? (
+              <>
+                <div className="flex items-baseline justify-between gap-2 text-sm">
+                  <span className="text-muted-foreground">{t.predWinChance}</span>
+                  <span className="font-semibold">{predText(p, t)}</span>
+                </div>
+                <WinBar pRed={p.pRed} className="h-2" />
+                <div className="flex justify-between text-sm font-semibold">
+                  <span className="text-alliance-red">
+                    {t.predRed} {pct(p.pRed)}
+                  </span>
+                  <span className="text-alliance-blue">
+                    {t.predBlue} {pct(1 - p.pRed)}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="text-sm font-semibold">{predText(p, t)}</div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>{t.predTeams}</span>
+              <span>OPR</span>
+            </div>
+            {sides.map((side, i) => (
+              <ul key={side.color} className={cn("space-y-2", i > 0 && "border-t pt-2")}>
+                {side.ids.map((id) => (
+                  <li key={id} className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1">
+                      <ScopedChip id={id} alliance={side.color} />
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="fact block">{model?.opr[String(id)]?.toFixed(1) ?? "—"}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {t.played} <span className="font-mono tabular-nums">{model?.played[id] ?? 0}</span>
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+
+          <p className="text-xs text-muted-foreground">{t.predNote}</p>
+          <Link href="/guide#opr" className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
+            <CircleHelp className="h-3.5 w-3.5" />
+            {t.guideLink}
+          </Link>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -343,6 +488,7 @@ export function MatchList({
                         </div>
                       )}
                       <Teams match={m} teamId={teamId} t={t} />
+                      <PredictLine match={m} t={t} />
                     </>
                   )}
                 </li>
