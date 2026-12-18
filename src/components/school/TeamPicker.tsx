@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Search, X } from "lucide-react";
+import { Check, Plus, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { TeamChip } from "@/components/TeamChip";
 import { useFavorites } from "@/lib/favorites";
@@ -88,9 +88,17 @@ export function TeamPicker() {
             type="button"
             onClick={() => add(tm)}
             disabled={has(tm.number, tm.program)}
-            className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
           >
-            <Plus className="h-4 w-4" /> {t.add}
+            {has(tm.number, tm.program) ? (
+              <>
+                <Check className="h-4 w-4" /> {t.added}
+              </>
+            ) : (
+              <>
+                <Plus className="h-4 w-4" /> {t.add}
+              </>
+            )}
           </button>
         </div>
       ))}
