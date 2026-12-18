@@ -10,9 +10,10 @@ import { useWatchlist, type WatchedTeam } from "@/lib/watchlist";
 import { useMonitorText } from "@/lib/i18n/monitor";
 import type { ProgramCode } from "@/lib/robotevents/programs";
 import { mapWithConcurrency } from "@/lib/robotevents/pool";
-import type { ProfileData } from "@/components/TeamProfileView";
-import { favKey, prefetchFavStats, readFavStats } from "@/lib/fav-stats";
-import { ProgramLogo } from "./parts";
+import { favKey, prefetchFavStats, readFavStats, type FavStats } from "@/lib/fav-stats";
+import { LiveDot, ProgramLogo } from "./parts";
+import { cn } from "@/lib/utils";
+import { fmtRange } from "@/lib/school-match";
 
 /**
  * Favorites (phone-app screen, shared parts): starred teams grouped by
@@ -31,7 +32,7 @@ export function FavoritesView() {
     return () => cancelAnimationFrame(id);
   }, []);
   const items = useMemo(() => (mounted ? stored : []), [mounted, stored]);
-  const [stats, setStats] = useState<Record<string, ProfileData>>({});
+  const [stats, setStats] = useState<Record<string, FavStats>>({});
 
   const groups = useMemo(() => {
     const m = new Map<string, WatchedTeam[]>();
@@ -44,7 +45,7 @@ export function FavoritesView() {
     if (!mounted) return;
     const stored = readFavStats();
     const id = requestAnimationFrame(() =>
-      setStats(Object.fromEntries(Object.entries(stored).map(([k, v]) => [k, v.data]))),
+      setStats(stored),
     );
     let off = false;
     void mapWithConcurrency(items, 2, async (it) => {
@@ -66,13 +67,14 @@ export function FavoritesView() {
           <ProgramLogo program={program as ProgramCode} className="h-6" />
           <ul className="space-y-1.5">
             {list.map((it) => {
-              const r = stats[favKey(program, it.teamNumber)];
+              const entry = stats[favKey(program, it.teamNumber)];
+              const r = entry?.data;
+              const evs = entry?.events ?? [];
+              const current = evs.find((e) => e.timing === "live") ?? evs.find((e) => e.timing === "upcoming");
+              const pastCount = evs.filter((e) => e.timing === "past").length;
               return (
-                <li key={it.teamNumber}>
-                  <Link
-                    href={`/find?q=${encodeURIComponent(it.teamNumber)}`}
-                    className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 transition-[filter] hover:brightness-110"
-                  >
+                <li key={it.teamNumber} className="space-y-2 rounded-lg border border-border bg-card px-3 py-2">
+                  <Link href={`/find?q=${encodeURIComponent(it.teamNumber)}`} className="flex items-center gap-2">
                     <div className="min-w-0 flex-1 space-y-1">
                       <TeamChip
                         team={{
@@ -96,6 +98,34 @@ export function FavoritesView() {
                     </div>
                     <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
                   </Link>
+                  {/* The event that matters now: live, else the next one. */}
+                  {current && (
+                    <Link
+                      href={`/school/${current.event.id}?track=${encodeURIComponent(it.teamNumber)}`}
+                      className={cn(
+                        "flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm",
+                        current.timing === "live" ? "state-active" : "state-future",
+                      )}
+                    >
+                      {current.timing === "live" ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">
+                          <LiveDot /> {t.live}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 font-semibold">{fmtRange(current.event.start, current.event.end, t.locale)}</span>
+                      )}
+                      <span className="min-w-0 flex-1 truncate">{current.event.name}</span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </Link>
+                  )}
+                  {pastCount > 0 && (
+                    <Link
+                      href={`/find?q=${encodeURIComponent(it.teamNumber)}`}
+                      className="inline-block text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      {t.pastEvents(pastCount)} →
+                    </Link>
+                  )}
                 </li>
               );
             })}

@@ -154,14 +154,25 @@ export function SchoolEventView({
             names: data.teamNames,
           }}
         >
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <ProgramLogo program={data.program} className="h-6" />
-            <span>
+            <span className="whitespace-nowrap">
               {t.updated} {fmtTime(new Date(data.generatedAt).toISOString(), t.locale)}
             </span>
+            {/* Field progress: matches started / scheduled, per division. */}
+            {data.divisions
+              .filter((d) => d.total > 0)
+              .map((d, i, all) => (
+                <span key={d.id} className="whitespace-nowrap">
+                  {all.length > 1 ? `${d.name.replace(/^Division\s*/i, "Div ")} ` : `${t.matchesLabel} `}
+                  <b className="fact text-foreground">
+                    {d.done}/{d.total}
+                  </b>
+                </span>
+              ))}
             <Link
               href={`/events/${data.event.id}?program=${data.program}&season=${data.seasonId}`}
-              className="ml-auto text-primary hover:underline"
+              className="ml-auto whitespace-nowrap text-primary hover:underline"
             >
               {t.fullEvent}
             </Link>

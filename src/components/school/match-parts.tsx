@@ -332,7 +332,7 @@ export function EventStats({
       {items.map((c, i) => (
         <span key={c.key} className="whitespace-nowrap">
           {i > 0 && <span className="px-2 text-muted-foreground/60">/</span>}
-          <span className={cn("text-muted-foreground", c.tone)}>{c.label}</span>{" "}
+          <span className={cn("text-xs text-muted-foreground", c.tone)}>{c.label}</span>{" "}
           <b className={cn("fact", c.tone)}>{c.value}</b>
         </span>
       ))}
