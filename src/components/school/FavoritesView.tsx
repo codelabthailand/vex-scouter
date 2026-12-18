@@ -201,7 +201,7 @@ function FavoriteRow({
   const next = x?.matches.find((m) => !matchStarted(m)) ?? null;
   // Single-team screen for this event (not the whole-school event view).
   const eventHref = current
-    ? teamScreenHref({ number: it.teamNumber, program: it.program, eventId: current.event.id })
+    ? teamScreenHref({ number: it.teamNumber, program: it.program, eventId: current.event.id }, "/watching")
     : null;
 
   return (

@@ -23,11 +23,14 @@ export function SchoolTeamView({
   number,
   program,
   seasonId,
+  back,
 }: {
   eventId: number;
   number: string;
   program: string;
   seasonId: number | null;
+  /** Where this screen was opened from (Teams search, Favorites); default = its event. */
+  back?: string;
 }) {
   // The event screen's last snapshot gives ranks/records + the event name
   // instantly; the body adds the full roster once its matches load.
@@ -70,7 +73,7 @@ export function SchoolTeamView({
     <PullToRefresh onRefresh={refresh}>
       <div data-program={program}>
       <AppHeader
-        back={`/monitor/${eventId}?track=${encodeURIComponent(number)}`}
+        back={back ?? `/monitor/${eventId}?track=${encodeURIComponent(number)}`}
         action={
           <button
             type="button"

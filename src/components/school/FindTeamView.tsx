@@ -133,7 +133,10 @@ export function FindTeamView() {
                 <EventRow
                   key={e.event.id}
                   item={e}
-                  href={teamScreenHref({ number: team.number, program: team.program, seasonId, eventId: e.event.id })}
+                  href={teamScreenHref(
+                    { number: team.number, program: team.program, seasonId, eventId: e.event.id },
+                    `/find?q=${encodeURIComponent(team.number)}`,
+                  )}
                   t={t}
                 />
               )}

@@ -40,9 +40,11 @@ export function useOpenTeamStats() {
   return useContext(Ctx);
 }
 
-export function teamScreenHref(t: TeamStatsTarget): string {
+/** `back` = the screen the user came from (Teams search, Favorites); default = the event. */
+export function teamScreenHref(t: TeamStatsTarget, back?: string): string {
   const qs = new URLSearchParams({ program: t.program });
   if (t.seasonId) qs.set("season", String(t.seasonId));
+  if (back) qs.set("back", back);
   return `/monitor/${t.eventId}/team/${encodeURIComponent(t.number)}?${qs.toString()}`;
 }
 
