@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CircleHelp, Clock, LocateFixed, MapPin, Trophy } from "lucide-react";
+import { CircleCheck, CircleHelp, CircleX, Clock, LocateFixed, MapPin, Trophy } from "lucide-react";
 import { TeamChip } from "@/components/TeamChip";
 import { cn } from "@/lib/utils";
 import { toAlliance } from "@/lib/alliance";
@@ -11,6 +11,7 @@ import type { MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
 import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
 import { FilterPills } from "@/components/ui/filter-pills";
+import { excellenceRows, type Gate } from "@/lib/excellence";
 import { Input } from "@/components/ui/input";
 import { ROUNDS, fmtRecord, fmtRelDay, isElim, rankColClass, roundStage, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
 import { SkillsQuota, isScored, refOf } from "./match-parts";
@@ -615,9 +616,10 @@ export function AllTeamsView({ data, ourIds, t }: { data: SchoolEventDetail; our
 export function AwardsView({ data, ourIds, t }: { data: SchoolEventDetail; ourIds: Set<number>; t: MonitorText }) {
   const ctx = { data };
   const awards = data.awards ?? [];
-  if (!awards.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noAwards}</div>;
   return (
-    <div className="space-y-2">
+    <div className="space-y-4">
+      <ExcellenceWatch data={data} ourIds={ourIds} t={t} />
+      {!awards.length && <div className="py-8 text-center text-sm text-muted-foreground">{t.noAwards}</div>}
       <ul className="space-y-1.5">
         {awards.map((a, i) => {
           const ours = a.teamIds.some((id) => ourIds.has(id));
@@ -652,6 +654,60 @@ export function AwardsView({ data, ourIds, t }: { data: SchoolEventDetail; ourId
       </ul>
       <FindOursButton label={t.findOurs} />
     </div>
+  );
+}
+
+/**
+ * Excellence Award performance gate for each of our teams (lib/excellence):
+ * qualification rank, Robot Skills, coding skills — each top 50% of the
+ * comparison group. Shows the position vs the cut line and, for skills,
+ * how many points are still missing. Judged parts can't be checked here.
+ */
+function ExcellenceWatch({ data, ourIds, t }: { data: SchoolEventDetail; ourIds: Set<number>; t: MonitorText }) {
+  const ctx = { data };
+  const rows = excellenceRows(data, ourIds);
+  if (!rows.length || !data.rankings.length) return null;
+  const line = (label: string, g: Gate, skills: boolean) => (
+    <div className="flex items-start gap-1.5">
+      {g.ok ? (
+        <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-result-win" />
+      ) : (
+        <CircleX className="mt-0.5 h-4 w-4 shrink-0 text-result-loss" />
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="font-semibold">{label}</span>{" "}
+        <span className="text-muted-foreground">{skills && g.pos == null ? t.exNotRun : t.exPos(g.pos, g.cut)}</span>
+        {!g.ok && g.need != null && g.pos != null && (
+          <span className="block text-xs font-semibold text-primary">{t.exNeed(g.need)}</span>
+        )}
+      </span>
+    </div>
+  );
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-semibold">{t.exTitle}</h3>
+      <p className="text-xs text-muted-foreground">{t.exHint}</p>
+      <ul className="space-y-1.5">
+        {rows.map((r) => {
+          const all = r.qual.ok && r.skills.ok && r.coding.ok;
+          return (
+            <li key={r.teamId} className={cn("space-y-1 rounded-md border px-2 py-2 text-sm", all ? "state-active" : "state-past")}>
+              <ScopedChip id={r.teamId} ctx={ctx} />
+              {r.group && <p className="text-xs text-muted-foreground">{t.exGroup(r.group)}</p>}
+              {line(t.exQual, r.qual, false)}
+              {line(t.exSkills, r.skills, true)}
+              {line(t.exCoding, r.coding, true)}
+              {all && <p className="text-xs font-semibold text-result-win">{t.exAllPass}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-xs text-muted-foreground">{t.exJudged}</p>
+      <Link href="/guide#excellence" className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
+        <CircleHelp className="h-3.5 w-3.5" />
+        {t.guideLink}
+      </Link>
+    </section>
   );
 }
 

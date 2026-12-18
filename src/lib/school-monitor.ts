@@ -377,6 +377,7 @@ export function getSchoolEvent(
       teamId: t.id,
       organization: t.organization ?? null,
       city: t.location?.city ?? null,
+      grade: t.grade ?? null,
     }));
     const awardRows: AwardRow[] = [...awards]
       .sort((a, b) => (a.order ?? 99) - (b.order ?? 99))

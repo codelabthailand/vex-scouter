@@ -129,7 +129,7 @@ export type SchoolEventDetail = {
   awards: AwardRow[];
 };
 
-export type RosterRow = { teamId: number; organization: string | null; city: string | null };
+export type RosterRow = { teamId: number; organization: string | null; city: string | null; grade: string | null };
 
 export type AwardRow = {
   id: number;

@@ -63,6 +63,27 @@ const th: GuideSection[] = [
     ],
   },
   {
+    title: "เกณฑ์รางวัล Excellence (ซีซั่น 2026-27)",
+    terms: [
+      {
+        id: "excellence",
+        term: "ต้องติด 50% แรก ครบทั้ง 3 ข้อ",
+        body: "ข้อ 1) อันดับรอบคัดเลือก (alliance match) ข้อ 2) อันดับ Skills รวม (Driver + Programming) ข้อ 3) อันดับ Coding (Programming อย่างเดียว) และต้องได้มากกว่า 0 คะแนน — ซีซั่นนี้เปลี่ยนจาก 40% เป็น 50% ปัดขึ้น เช่น 25 ทีม = ต้องอยู่ใน 13 อันดับแรก",
+        use: "ดูได้ที่แท็บรางวัล → ลุ้น Excellence ว่าทีมเราผ่านข้อไหนแล้ว และ Skills ขาดอีกกี่คะแนน",
+      },
+      {
+        id: "excellence-grade",
+        term: "งานที่รวมหลายระดับชั้น",
+        body: "ถ้างานมี Excellence รางวัลเดียว เทียบกับทุกทีมในงาน ถ้ามีแยก 2 รางวัลตามระดับ (เช่น ประถม / มัธยมต้น) เทียบเฉพาะทีมระดับเดียวกัน",
+      },
+      {
+        id: "excellence-judged",
+        term: "ส่วนที่กรรมการตัดสิน",
+        body: "ผ่านตัวเลขแล้วยังต้องมี: สมุด Engineering Notebook ติดอันดับต้น ๆ (ลุ้น Design Award ได้) สัมภาษณ์ดี ถูกเสนอชื่อรางวัลอื่นหลายรางวัล และมารยาทดี — ส่วนนี้แอปเช็คไม่ได้",
+      },
+    ],
+  },
+  {
     title: "Skills",
     terms: [
       {
@@ -141,6 +162,27 @@ const en: GuideSection[] = [
         id: "opr-note",
         term: "Good to know",
         body: "These are statistical estimates. Early in an event (few matches played) they jump around — trust them once teams have played 4–5 matches.",
+      },
+    ],
+  },
+  {
+    title: "Excellence Award criteria (2026-27 season)",
+    terms: [
+      {
+        id: "excellence",
+        term: "Top 50% on all three",
+        body: "1) qualification (alliance match) rankings, 2) overall Robot Skills rankings (driver + programming), 3) coding rankings (programming only) with a score above 0. This season it changed from 40% to 50%, rounded up — 25 teams means top 13.",
+        use: "Open the Awards tab → Excellence watch to see which criteria our teams meet and how many skills points are missing.",
+      },
+      {
+        id: "excellence-grade",
+        term: "Events with several grade levels",
+        body: "One Excellence Award: compare with every team at the event. Two grade-specific Excellence Awards: compare only with teams of the same grade.",
+      },
+      {
+        id: "excellence-judged",
+        term: "The judged part",
+        body: "Beyond the numbers: an engineering notebook at or near the top (a Design Award contender), a strong interview, nominations for other judged awards and good conduct — the app can't check these.",
       },
     ],
   },
