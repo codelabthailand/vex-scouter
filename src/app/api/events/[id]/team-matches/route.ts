@@ -11,6 +11,10 @@ import { findProgram } from "@/lib/robotevents/programs";
 // Also returns `teamInfo`: { id → { number, name } } for every team registered
 // at the event so the UI can display partner/opponent names without a second
 // roundtrip. `getEventTeams` is already cached, so this is cheap.
+// Per-instance memo of finished responses (same idea as the event screen's
+// memoize): warm repeat opens skip every RobotEvents/Data Cache round trip.
+const memo = new Map<string, { at: number; ttlMs: number; body: unknown }>();
+
 export async function GET(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
@@ -27,6 +31,16 @@ export async function GET(
   const programCode = (
     url.searchParams.get("program") ?? "V5RC"
   ).toUpperCase();
+
+  const key = `${eventId}:${programCode}:${teamIdParam ?? teamNumber ?? ""}`;
+  const hit = memo.get(key);
+  if (hit && Date.now() - hit.at < hit.ttlMs) {
+    return NextResponse.json(hit.body, { headers: { "Server-Timing": "memo;desc=hit" } });
+  }
+  // Server-Timing: which step is slow on production (visible in devtools/curl).
+  const t0 = Date.now();
+  const marks: string[] = [];
+  const mark = (name: string, from: number) => marks.push(`${name};dur=${Date.now() - from}`);
 
   try {
     let teamId: number | null = null;
@@ -47,13 +61,19 @@ export async function GET(
     }
 
     // Cache age by the event's state (central DATA_AGE): live = seconds.
+    mark("lookup", t0);
+    const t1 = Date.now();
     const event = await getEvent(eventId).catch(() => null);
+    mark("event", t1);
+    const t2 = Date.now();
     const age = DATA_AGE[event ? timingOf(event) : "live"];
     const [matches, eventTeams, eventSkills] = await Promise.all([
       getTeamMatchesAtEvent(eventId, teamId, age.matches),
       getEventTeams(eventId).catch(() => []),
       getEventSkills(eventId, age.skills).catch(() => []),
     ]);
+    mark("core", t2);
+    const t3 = Date.now();
     const teamInfo: Record<
       string,
       {
@@ -92,7 +112,11 @@ export async function GET(
       const all = event ? await getEventMatches(event, age.matches).catch(() => []) : [];
       if (all.length) queue = { matchId: next.id, ...queueFor(all, next) };
     }
-    return NextResponse.json({ teamId, matches, teamInfo, skills, queue });
+    mark("ranks+queue", t3);
+    mark("total", t0);
+    const body = { teamId, matches, teamInfo, skills, queue };
+    memo.set(key, { at: Date.now(), ttlMs: (event ? DATA_AGE[timingOf(event)] : DATA_AGE.live).memo * 1000, body });
+    return NextResponse.json(body, { headers: { "Server-Timing": marks.join(", ") } });
   } catch (err) {
     return NextResponse.json(
       { error: (err as Error).message },
