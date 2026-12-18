@@ -1,16 +1,10 @@
-import {
-  getDivisionRankings,
-  getEvent,
-  getEventMatches,
-  getEventSkills,
-  getEventTeams,
-  getTeamEvents,
-} from "@/lib/robotevents/events";
+import { getTeamEvents } from "@/lib/robotevents/events";
+import { loadEventData } from "@/lib/event-cache";
 import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findCurrentSeason } from "@/lib/robotevents/season";
 import { PROGRAMS, findProgram, type ProgramCode } from "@/lib/robotevents/programs";
 import { mapWithConcurrency } from "@/lib/robotevents/pool";
-import type { EventRef, Match, Ranking, Skill } from "@/lib/robotevents/schemas";
+import type { EventRef, Match, Skill } from "@/lib/robotevents/schemas";
 import {
   DATA_AGE,
   divisionDelay,
@@ -186,26 +180,13 @@ export function getSchoolEvent(
     const item = list.events.find((e) => e.event.id === eventId);
     if (!item && !tracked.length) throw new Error("None of our teams is entered in this event");
 
-    const event = await getEvent(eventId);
+    // One Supabase read for every part (lib/event-cache); stale parts refresh in the background.
+    const { event, matches, rankings, teams: eventTeams, skills } = await loadEventData(eventId, { fresh });
     const program: ProgramCode =
       item?.program ?? (PROGRAMS.find((p) => p.id === event.program?.id)?.code as ProgramCode) ?? "V5RC";
     const def = findProgram(program)!;
     const season = await findCurrentSeason(def.id);
-    // Fetch-cache age by the event's state; "fresh" only bites while live.
     const timing = timingOf(event);
-    const age = DATA_AGE[timing];
-    const live = timing === "live";
-    const [matches, rankingLists, eventTeams, skills] = await Promise.all([
-      getEventMatches(event, fresh && live ? 0 : age.matches),
-      Promise.all(
-        (event.divisions ?? []).map((d) =>
-          getDivisionRankings(event.id, d.id, age.rankings).catch(() => [] as Ranking[]),
-        ),
-      ),
-      getEventTeams(event.id).catch(() => []),
-      getEventSkills(event.id, age.skills).catch(() => [] as Skill[]),
-    ]);
-    const rankings = rankingLists.flat();
     // A failed/limited fetch returns [] — never wipe a schedule we already had.
     if (matches.length) lastMatches.set(eventId, matches);
     else if (lastMatches.has(eventId)) matches.push(...lastMatches.get(eventId)!);

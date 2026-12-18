@@ -59,7 +59,8 @@ export async function runPushCron(now = Date.now()) {
   stats.events = byEvent.size;
 
   for (const [eventId, numbers] of byEvent) {
-    const detail = await getSchoolEvent(eventId, false, [...numbers]).catch(() => null);
+    // fresh: cron is what keeps live events current in the shared cache (lib/event-cache).
+    const detail = await getSchoolEvent(eventId, true, [...numbers]).catch(() => null);
     if (!detail) continue;
     for (const x of detail.teams) {
       const k = key(x.team.number, detail.program);
