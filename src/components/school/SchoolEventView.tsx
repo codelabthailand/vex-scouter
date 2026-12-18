@@ -13,13 +13,13 @@ import {
   fmtRange,
   fmtTime,
   matchLabel,
-  accentOf,
   matchStarted,
   readLocal,
   writeLocal,
 } from "@/lib/school-match";
 import { LiveDot, ProgramLogo, RefreshButton } from "./parts";
 import { AppHeader } from "@/components/AppHeader";
+import { cn } from "@/lib/utils";
 import { useMonitorSettings } from "@/lib/monitor-settings";
 import { EventStats, MatchList, MatchScope, NextFacts, PlayedAt, Result, Teams } from "./match-parts";
 
@@ -45,6 +45,8 @@ export function SchoolEventView({
   mine?: boolean;
 }) {
   const { settings } = useMonitorSettings();
+  // Quick filter: one of our teams at this event, or all (null).
+  const [quick, setQuick] = useState<string | null>(null);
   const { t } = useMonitorText();
   const cacheKey = `vex-scout:school-event:${eventId}`;
   const [data, setData] = useState<SchoolEventDetail | null>(null);
@@ -99,7 +101,9 @@ export function SchoolEventView({
         ? all.filter((x) => settings.myTeams.includes(x.team.number))
         : [];
     const nextOf = (x: TeamAtEvent) => x.matches.find((m) => !matchStarted(m));
-    return [...(picked.length ? picked : all)].sort((a, b) => {
+    const base = picked.length ? picked : all;
+    const quickList = quick ? base.filter((x) => x.team.number === quick) : [];
+    return [...(quickList.length ? quickList : base)].sort((a, b) => {
       const na = nextOf(a);
       const nb = nextOf(b);
       if (!!na !== !!nb) return na ? -1 : 1;
@@ -107,7 +111,7 @@ export function SchoolEventView({
       const tb = new Date(nb?.scheduled ?? 0).getTime();
       return ta - tb || a.team.number.localeCompare(b.team.number, undefined, { numeric: true });
     });
-  }, [data, team, mine, settings.myTeams]);
+  }, [data, team, mine, settings.myTeams, quick]);
   const single = team && teams.length === 1 ? teams[0] : null;
 
   return (
@@ -156,6 +160,15 @@ export function SchoolEventView({
               {t.fullEvent}
             </Link>
           </div>
+
+          {!single && (data.teams.length ?? 0) > 1 && (
+            <QuickFilter
+              teams={data.teams.map((x) => x.team.number).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))}
+              value={quick}
+              onChange={setQuick}
+              allLabel={t.all}
+            />
+          )}
 
           {single ? (
             <div className="space-y-3">
@@ -209,7 +222,7 @@ function TeamCard({
   };
 
   return (
-    <article data-accent={accentOf(team.number)} className="accent-card flex flex-col overflow-hidden rounded-lg border bg-card">
+    <article className="accent-card flex flex-col overflow-hidden rounded-lg border bg-card">
       <header className="accent-head flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
         <TeamChip
           team={self}
@@ -282,3 +295,34 @@ function LastBlock({
   );
 }
 
+
+/** Quick filter chips: All + each of our team numbers (horizontal scroll). */
+function QuickFilter({
+  teams,
+  value,
+  onChange,
+  allLabel,
+}: {
+  teams: string[];
+  value: string | null;
+  onChange: (v: string | null) => void;
+  allLabel: string;
+}) {
+  const chip = (on: boolean) =>
+    cn(
+      "shrink-0 rounded-full border px-3 py-1 text-sm font-semibold transition-colors",
+      on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground",
+    );
+  return (
+    <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
+      <button type="button" className={chip(value === null)} onClick={() => onChange(null)}>
+        {allLabel}
+      </button>
+      {teams.map((n) => (
+        <button key={n} type="button" className={cn(chip(value === n), "fact")} onClick={() => onChange(n)}>
+          {n}
+        </button>
+      ))}
+    </div>
+  );
+}

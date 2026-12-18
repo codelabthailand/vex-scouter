@@ -173,12 +173,6 @@ export function queueFor(allMatches: Match[], next: Match): Queue {
   return { ahead, eta, delayMin };
 }
 
-/** Stable team colour slot 1..5 (globals.css --accent-N) from the team number. */
-export function accentOf(teamNumber: string): number {
-  let h = 0;
-  for (const ch of teamNumber) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return (h % 5) + 1;
-}
 
 /**
  * THE data-age policy (owner: reload by how old the data may get):

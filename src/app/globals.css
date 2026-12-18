@@ -92,12 +92,6 @@
   --result-tie: oklch(0.6 0 0);
   --alliance-red: oklch(0.6 0.22 25);
   --alliance-blue: oklch(0.55 0.2 262);
-  /* Team card accents (header colour per team): red · purple · neon green · cyan · amber */
-  --accent-1: oklch(0.6 0.22 25);
-  --accent-2: oklch(0.55 0.22 300);
-  --accent-3: oklch(0.62 0.2 145);
-  --accent-4: oklch(0.6 0.13 215);
-  --accent-5: oklch(0.68 0.16 70);
 }
 
 .dark {
@@ -141,11 +135,6 @@
   --result-tie: oklch(0.7 0 0);
   --alliance-red: oklch(0.63 0.22 25);
   --alliance-blue: oklch(0.58 0.2 262);
-  --accent-1: oklch(0.65 0.23 25);
-  --accent-2: oklch(0.68 0.22 305);
-  --accent-3: oklch(0.85 0.23 145);
-  --accent-4: oklch(0.8 0.14 210);
-  --accent-5: oklch(0.82 0.16 80);
 }
 
 @layer base {
@@ -206,19 +195,13 @@
   border-color: var(--state-future-border);
 }
 
-/* Team card: data-accent="1..5" picks the team colour (accentOf()). */
-[data-accent="1"] { --team-accent: var(--accent-1); }
-[data-accent="2"] { --team-accent: var(--accent-2); }
-[data-accent="3"] { --team-accent: var(--accent-3); }
-[data-accent="4"] { --team-accent: var(--accent-4); }
-[data-accent="5"] { --team-accent: var(--accent-5); }
-
+/* Team card in the monitor: one look for every team (owner: no per-team colours). */
 @utility accent-card {
-  border-color: color-mix(in oklab, var(--team-accent, var(--border)) 60%, transparent);
+  border-color: color-mix(in oklab, var(--primary) 35%, transparent);
 }
 @utility accent-head {
   /* Whole header tinted — no single-side border (owner rule). */
-  background-color: color-mix(in oklab, var(--team-accent, var(--muted)) 28%, var(--card));
+  background-color: color-mix(in oklab, var(--primary) 18%, var(--card));
 }
 
 /* Monitor type scale — ONE size for every number/time/match code
