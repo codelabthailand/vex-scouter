@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn, shortText } from "@/lib/utils";
 import { useOpenTeamStats } from "@/components/TeamStats";
 import { Flag } from "@/components/Flag";
 import { ALLIANCE_CHIP, ALLIANCE_CHIP_SUB, type Alliance } from "@/lib/alliance";
@@ -29,9 +29,12 @@ export function TeamChip({
   eventId,
   eventName,
   eventNames,
+  maxName,
   className,
 }: {
   team: TeamRef;
+  /** Cut the team name to this many characters (+ "…") so chips share a line. */
+  maxName?: number;
   /** Give the program (VIQRC/V5RC) to make the chip open the team's stats. */
   program?: string;
   seasonId?: number | null;
@@ -78,7 +81,9 @@ export function TeamChip({
       {variant !== "compact" && <Flag country={team.country} />}
       <span className="shrink-0 font-mono text-sm font-semibold">{team.number}</span>
       {variant !== "compact" && team.name && (
-        <span className={cn("min-w-0 truncate text-xs", ALLIANCE_CHIP_SUB[alliance])}>{team.name}</span>
+        <span className={cn("min-w-0 truncate text-xs", ALLIANCE_CHIP_SUB[alliance])}>
+          {maxName ? shortText(team.name, maxName) : team.name}
+        </span>
       )}
       {variant !== "compact" && (team.rank != null || team.record) && (
         <span className="rank-badge">

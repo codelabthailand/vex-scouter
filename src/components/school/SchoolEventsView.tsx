@@ -22,7 +22,6 @@ import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
 
 const TAB_KEY = "vex-scout:school-program";
 
-
 /**
  * Monitor home: events of your FAVORITE teams (live first, then next, past
  * folded), VEX IQ / V5 tabs. Favorites are the one list for the whole app;
@@ -35,14 +34,16 @@ export function SchoolEventsView() {
   const router = useRouter();
   // First run → setup screen (teams + notifications).
   useEffect(() => {
-    if (ready && mounted && !settings.onboarded && !items.length) router.replace("/welcome");
+    if (ready && mounted && !settings.onboarded && !items.length)
+      router.replace("/welcome");
   }, [ready, mounted, settings.onboarded, items.length, router]);
   const [program, setProgram] = useState<ProgramCode>("VIQRC");
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       const tab = readLocal<ProgramCode>(TAB_KEY);
-      if (tab && SCHOOL_PROGRAMS.some((p) => p.program === tab)) setProgram(tab);
+      if (tab && SCHOOL_PROGRAMS.some((p) => p.program === tab))
+        setProgram(tab);
     });
     return () => cancelAnimationFrame(id);
   }, []);
@@ -61,7 +62,11 @@ export function SchoolEventsView() {
   });
 
   const counts = Object.fromEntries(
-    SCHOOL_PROGRAMS.map((p) => [p.program, events.filter((e) => e.program === p.program && e.timing !== "past").length]),
+    SCHOOL_PROGRAMS.map((p) => [
+      p.program,
+      events.filter((e) => e.program === p.program && e.timing !== "past")
+        .length,
+    ]),
   ) as Record<ProgramCode, number>;
   const list = events.filter((e) => e.program === program);
 
@@ -86,14 +91,19 @@ export function SchoolEventsView() {
           <EmptyState
             title={t.noFavorites}
             action={
-              <Link href="/settings" className="text-sm font-semibold text-primary hover:underline">
+              <Link
+                href="/settings"
+                className="text-sm font-semibold text-primary hover:underline"
+              >
                 {t.pickTeams} →
               </Link>
             }
           />
         )}
 
-        {items.length > 0 && !events.length && loading && <LoadingState size="md" label={t.loadingEvents} />}
+        {items.length > 0 && !events.length && loading && (
+          <LoadingState size="md" label={t.loadingEvents} />
+        )}
 
         {items.length > 0 &&
           (list.length ? (
@@ -136,9 +146,21 @@ export function EventGroups({
 }) {
   const [showPast, setShowPast] = useState(!collapsePast);
   const groups = [
-    { key: "live", label: t.liveNow, list: events.filter((e) => e.timing === "live") },
-    { key: "next", label: t.nextEvents, list: events.filter((e) => e.timing === "upcoming") },
-    { key: "past", label: t.pastEventsTitle, list: events.filter((e) => e.timing === "past") },
+    {
+      key: "live",
+      label: t.liveNow,
+      list: events.filter((e) => e.timing === "live"),
+    },
+    {
+      key: "next",
+      label: t.nextEvents,
+      list: events.filter((e) => e.timing === "upcoming"),
+    },
+    {
+      key: "past",
+      label: t.pastEventsTitle,
+      list: events.filter((e) => e.timing === "past"),
+    },
   ].filter((g) => g.list.length);
   return (
     <div className="space-y-3">
@@ -153,9 +175,13 @@ export function EventGroups({
               {g.label} · {g.list.length} {showPast ? "▴" : "▾"}
             </button>
           ) : (
-            <h3 className="text-sm font-semibold text-muted-foreground">{g.label}</h3>
+            <h3 className="text-sm font-semibold text-muted-foreground">
+              {g.label}
+            </h3>
           )}
-          {(g.key !== "past" || showPast) && <ul className="space-y-2">{g.list.map(row)}</ul>}
+          {(g.key !== "past" || showPast) && (
+            <ul className="space-y-2">{g.list.map(row)}</ul>
+          )}
         </section>
       ))}
     </div>
@@ -179,37 +205,57 @@ export function EventRow({
   return (
     <li data-program={item.program}>
       <Link
-        href={href ?? (mine ? `/monitor/${event.id}?mine=1` : `/monitor/${event.id}`)}
+        href={
+          href ??
+          (mine ? `/monitor/${event.id}?mine=1` : `/monitor/${event.id}`)
+        }
         className={cn(
-          "flex items-center gap-2 rounded-lg border px-3 py-2.5 transition-colors",
+          "block space-y-1.5 rounded-lg border px-3 py-2.5 transition-colors",
           timing === "live" && "state-active border-2",
           timing === "upcoming" && "border-border bg-card hover:bg-muted/40",
           timing === "past" && "state-past",
         )}
       >
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            {timing === "live" && (
-              <span className="inline-flex items-center gap-1 rounded bg-primary px-1.5 py-0.5 font-semibold text-primary-foreground">
-                <LiveDot /> {t.live}
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center gap-x-2 whitespace-nowrap text-xs text-muted-foreground">
+              {timing === "live" && (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded bg-primary px-1.5 py-0.5 font-semibold text-primary-foreground">
+                  <LiveDot /> {t.live}
+                </span>
+              )}
+              <span
+                className={cn(
+                  "shrink-0",
+                  timing !== "live" && "font-semibold text-foreground",
+                )}
+              >
+                {fmtRange(event.start, event.end, t.locale)}
               </span>
-            )}
-            <span className={cn(timing !== "live" && "font-semibold text-foreground")}>
-              {fmtRange(event.start, event.end, t.locale)}
-            </span>
-            <span className="inline-flex min-w-0 items-center gap-1">
-              <Flag country={event.country} />
-              <span className="truncate">{[event.city, event.country].filter(Boolean).join(", ")}</span>
-            </span>
+              <span className="flex min-w-0 items-center gap-2">
+                <Flag country={event.country} />
+                <span className="truncate">
+                  {[event.city, event.country].filter(Boolean).join(", ")}
+                </span>
+              </span>
+            </div>
+            <div className="line-clamp-2 text-sm font-medium leading-snug">
+              {event.name}
+            </div>
           </div>
-          <div className="line-clamp-2 text-sm font-medium leading-snug">{event.name}</div>
-          <div className="flex flex-wrap gap-1">
-            {teams.map((x) => (
-              <TeamChip key={x.id} team={{ number: x.number, name: x.teamName, country: x.country }} />
-            ))}
-          </div>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
         </div>
-        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        {/* Full card width (not beside the chevron) so two chips fit one line. */}
+        <div className="flex flex-wrap gap-1">
+          {teams.map((x) => (
+            <TeamChip
+              key={x.id}
+              team={{ number: x.number, name: x.teamName, country: x.country }}
+              maxName={10}
+              className="gap-1 px-1.5"
+            />
+          ))}
+        </div>
       </Link>
     </li>
   );

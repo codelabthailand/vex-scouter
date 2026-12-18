@@ -4,7 +4,6 @@ import {
   Search,
   Activity,
   Star,
-  User,
   type LucideIcon,
 } from "lucide-react";
 
@@ -14,28 +13,22 @@ export type NavItem = {
   icon: LucideIcon;
   /**
    * Additional route prefixes that should mark this item as active.
-   * Example: "/scout" is active on "/events/[id]" too.
+   * Example: a tab stays active on its sub-pages.
    */
   activeFor?: string[];
 };
 
 // Primary nav — always visible in the bottom tab bar.
-//
-// The Events tab href is rewritten by the bottom-bar to point at the user's
-// current or last-picked league (e.g. "/v5"); we keep "/" here so the entry
-// is meaningful before the user has picked a league.
 export const PRIMARY_NAV: NavItem[] = [
   // Type any team number → its events → the live event screen (no league pick).
   {
     href: "/find",
     label: "Teams",
     icon: Search,
-    activeFor: ["/events", "/scout", "/iq", "/v5"],
   },
   // Live monitor of your favorite teams' events.
   { href: "/monitor", label: "Monitor", icon: Activity },
   { href: "/watching", label: "Favorites", icon: Star },
-  { href: "/profile", label: "My Team", icon: User },
 ];
 
 // More — grouped under a "More" overflow menu in the bottom tab bar.

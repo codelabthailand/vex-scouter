@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getEvent, getEventMatches, getEventSkills, getEventTeams, getTeamMatchesAtEvent } from "@/lib/robotevents/events";
+import { getDivisionRankings, getEvent, getEventMatches, getEventSkills, getEventTeams, getTeamMatchesAtEvent } from "@/lib/robotevents/events";
 import { DATA_AGE, matchStarted, playOrder, queueFor, summarizeSkills, timingOf } from "@/lib/school-match";
 import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findProgram } from "@/lib/robotevents/programs";
@@ -54,7 +54,16 @@ export async function GET(
       getEventTeams(eventId).catch(() => []),
       getEventSkills(eventId, age.skills).catch(() => []),
     ]);
-    const teamInfo: Record<string, { number: string; name: string | null; country?: string | null }> = {};
+    const teamInfo: Record<
+      string,
+      {
+        number: string;
+        name: string | null;
+        country?: string | null;
+        rank?: number | null;
+        record?: { w: number; l: number; t: number } | null;
+      }
+    > = {};
     // Baseline: alliance team.name is the team number (roster call may fail).
     for (const m of matches)
       for (const a of m.alliances)
@@ -62,6 +71,17 @@ export async function GET(
           if (x.team.name) teamInfo[String(x.team.id)] = { number: x.team.name, name: null };
     for (const t of eventTeams) {
       teamInfo[String(t.id)] = { number: t.number, name: t.team_name ?? null, country: t.location?.country ?? null };
+    }
+    // This team's rank (+ V5 W/L/T) in its division — the single-team header
+    // needs it even when the event screen was never opened on this device.
+    const divisionId = matches.find((m) => m.division?.id)?.division?.id;
+    if (divisionId && teamInfo[String(teamId)]) {
+      const rankings = await getDivisionRankings(eventId, divisionId, age.rankings).catch(() => []);
+      const r = rankings.find((x) => x.team.id === teamId);
+      if (r) {
+        teamInfo[String(teamId)].rank = r.rank;
+        if (programCode === "V5RC") teamInfo[String(teamId)].record = { w: r.wins ?? 0, l: r.losses ?? 0, t: r.ties ?? 0 };
+      }
     }
     const skills = summarizeSkills(eventSkills.filter((k) => k.team.id === teamId));
     // Queue / ETA for the next match — same rule as the coach monitor.

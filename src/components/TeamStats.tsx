@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ErrorAlert } from "@/components/ui/error-alert";
 import { LoadingState } from "@/components/ui/loading-state";
-import { ProfileResult, type ProfileData } from "@/components/TeamProfileView";
+import { ProfileResult, type ProfileData } from "@/components/TeamProfileResult";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
 import { EventStats, MatchList, MatchScope } from "@/components/school/match-parts";
 import { cn } from "@/lib/utils";
@@ -101,8 +101,10 @@ export function clearTeamStatsCache(t: TeamStatsTarget) {
 
 /** The team's own ref (flag, name, rank, W/L/T) from the event roster. */
 export function selfRef(target: TeamStatsTarget, extra?: Record<string, TeamRef>): TeamRef {
-  const all = { ...(extra ?? {}), ...(target.names ?? {}) };
-  return { ...Object.values(all).find((n) => n.number === target.number), number: target.number };
+  // Cached event snapshot first, fresh roster on top (its nulls never erase a value).
+  const pick = (m?: Record<string, TeamRef>) => Object.values(m ?? {}).find((n) => n.number === target.number);
+  const fresh = Object.fromEntries(Object.entries(pick(extra) ?? {}).filter(([, v]) => v != null));
+  return { ...pick(target.names), ...fresh, number: target.number };
 }
 
 /** Tabs "This event" / "Season" + their content. Shared by dialog and screen. */
@@ -139,7 +141,13 @@ export function TeamStatsBody({
   }, [target, pKey, showEvent]);
 
   useEffect(() => {
-    if (!target.eventId || !eKey || !showEvent || eventCache.has(eKey)) return;
+    if (!target.eventId || !eKey || !showEvent) return;
+    // Roster (header rank/record) is fresh data; selfRef layers it over the cached snapshot.
+    const hit = eventCache.get(eKey);
+    if (hit) {
+      if ("teamInfo" in hit) onRoster?.(hit.teamInfo);
+      return;
+    }
     const qs = new URLSearchParams({ team: target.number, program: target.program });
     fetch(`/api/events/${target.eventId}/team-matches?${qs.toString()}`)
       .then(async (r) => {
@@ -147,7 +155,7 @@ export function TeamStatsBody({
         if (!r.ok) throw new Error(j.error ?? "Failed to load matches");
         eventCache.set(eKey, j as EventMatches);
         setEvents((m) => ({ ...m, [eKey]: j as EventMatches }));
-        onRoster?.({ ...(j.teamInfo ?? {}), ...(target.names ?? {}) });
+        onRoster?.(j.teamInfo ?? {});
       })
       .catch((e) => setEvents((m) => ({ ...m, [eKey]: { error: (e as Error).message } })));
   }, [target, eKey, showEvent, onRoster]);

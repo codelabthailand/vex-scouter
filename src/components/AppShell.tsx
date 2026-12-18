@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTabMemory } from "@/lib/tab-memory";
-import { useEffect, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -16,12 +15,6 @@ import {
   isNavItemActive,
   type NavItem,
 } from "@/lib/nav";
-import {
-  isLeague,
-  LAST_LEAGUE_KEY,
-  leagueFromPathname,
-  type League,
-} from "@/lib/league";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -118,7 +111,6 @@ function BottomTabBar() {
   const pathname = usePathname();
   // Each tab remembers its last screen; tapping the active tab → its root.
   const tabs = useTabMemory(PRIMARY_NAV, pathname, TOOLS_NAV);
-  const eventsHref = useEventsHref(pathname);
   return (
     <nav
       aria-label="Primary"
@@ -129,8 +121,7 @@ function BottomTabBar() {
     >
       <div className="mx-auto flex w-full max-w-2xl items-stretch justify-around gap-1 px-2 py-1.5">
         {PRIMARY_NAV.map((item) => {
-          // Events tab points at the user's current/last league when known.
-          const overrideHref = item.href === "/" ? eventsHref : tabs.hrefFor(item);
+          const overrideHref = tabs.hrefFor(item);
           return (
             <TabLink
               key={item.href}
@@ -146,29 +137,6 @@ function BottomTabBar() {
       </div>
     </nav>
   );
-}
-
-/**
- * Pick the best href for the Events tab.
- * - On a league page (`/v5/...`) → stay in that league
- * - Otherwise read last-picked league from localStorage
- * - Fall back to `/` (the league picker) if neither applies
- */
-function useEventsHref(pathname: string): string {
-  const currentLeague = leagueFromPathname(pathname);
-  const [lastLeague, setLastLeague] = useState<League | null>(null);
-
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem(LAST_LEAGUE_KEY);
-      if (v && isLeague(v)) setLastLeague(v);
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const league = currentLeague ?? lastLeague;
-  return league ? `/${league}` : "/";
 }
 
 function TabLink({

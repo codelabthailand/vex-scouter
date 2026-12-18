@@ -72,7 +72,18 @@ export function outcomeOf(m: Match, teamId: number): Outcome {
   return us > them ? "win" : us < them ? "loss" : "tie";
 }
 
-export function Result({ match, teamId, t }: { match: Match; teamId: number; t: MonitorText }) {
+export function Result({
+  match,
+  teamId,
+  t,
+  stack = false,
+}: {
+  match: Match;
+  teamId: number;
+  t: MonitorText;
+  /** Phone: W/L above the score (V5 rows are two lines tall anyway). */
+  stack?: boolean;
+}) {
   const side = sideOf(match, teamId);
   if (!isScored(match)) return <span className="text-sm text-muted-foreground">{t.waitingScore}</span>;
   if (isCoop(match)) {
@@ -84,7 +95,7 @@ export function Result({ match, teamId, t }: { match: Match; teamId: number; t: 
   }
   const res = outcomeOf(match, teamId)!;
   return (
-    <span className="flex items-center gap-1.5">
+    <span className={cn("flex items-center gap-1.5", stack && "flex-col items-end gap-0.5 sm:flex-row sm:items-center sm:gap-1.5")}>
       <span
         className={cn(
           "rounded px-1.5 text-sm font-bold text-white",
@@ -248,7 +259,7 @@ function PlayedRow({ m, teamId, t }: { m: Match; teamId: number; t: MonitorText 
         ))}
       </span>
       <span className="ml-auto">
-        <Result match={m} teamId={teamId} t={t} />
+        <Result match={m} teamId={teamId} t={t} stack />
       </span>
     </div>
   );
