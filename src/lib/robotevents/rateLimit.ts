@@ -2,7 +2,10 @@
 // process. RobotEvents returns `x-ratelimit-limit: 100` per ~60s window; we
 // target ~85/min to leave headroom for retries and concurrent callers.
 const TOKENS_PER_SEC = 85 / 60;
-const BUCKET_CAPACITY = 5;
+// Burst size. Every fetch takes a token, including Next Data Cache hits that
+// never reach RobotEvents — with 5, a screen of ~20 cached calls queued ~10s.
+// 40 lets cached screens through at once; the refill still caps the average.
+const BUCKET_CAPACITY = 40;
 
 let tokens = BUCKET_CAPACITY;
 let lastRefill = Date.now();
