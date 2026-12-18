@@ -134,6 +134,9 @@ export type RankRow = {
   ap: number | null;
   sp: number | null;
   avgPoints: number | null;
+  /** Qualification matches played / scheduled (same "M x/y" as team cards). */
+  played: number;
+  total: number;
 };
 
 export type SkillsRow = {

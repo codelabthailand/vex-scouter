@@ -235,3 +235,13 @@ export function timingOf(e: { start?: string | null; end?: string | null }, now 
   if (now <= end + 36 * H) return "live";
   return "past";
 }
+
+/** The one W-L-T format (chips, ranking table …): "3-0-0". */
+export function fmtRecord(r: { w: number; l: number; t: number }): string {
+  return `${r.w}-${r.l}-${r.t}`;
+}
+
+/** Width class for a rank column: fits the largest rank, no wasted space. */
+export function rankColClass(maxRank: number): string {
+  return maxRank >= 100 ? "w-7" : maxRank >= 10 ? "w-5" : "w-3";
+}

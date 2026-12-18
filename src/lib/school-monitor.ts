@@ -316,8 +316,22 @@ export function getSchoolEvent(
       }
 
     // Full standings for the Rankings / Skills tabs.
+    // Qualification matches per team: played (started) / scheduled.
+    const qual = new Map<number, { played: number; total: number }>();
+    for (const m of matches) {
+      if (m.round !== 2) continue;
+      for (const a of m.alliances)
+        for (const x of a.teams ?? []) {
+          const c = qual.get(x.team.id) ?? { played: 0, total: 0 };
+          c.total++;
+          if (matchStarted(m)) c.played++;
+          qual.set(x.team.id, c);
+        }
+    }
     const rankRows: RankRow[] = rankings
       .map((r) => ({
+        played: qual.get(r.team.id)?.played ?? 0,
+        total: qual.get(r.team.id)?.total ?? 0,
         teamId: r.team.id,
         divisionId: r.division?.id ?? null,
         rank: r.rank,

@@ -1,6 +1,7 @@
 "use client";
 
 import { cn, shortText } from "@/lib/utils";
+import { fmtRecord } from "@/lib/school-match";
 import { useOpenTeamStats } from "@/components/TeamStats";
 import { Flag } from "@/components/Flag";
 import { ALLIANCE_CHIP, ALLIANCE_CHIP_SUB, type Alliance } from "@/lib/alliance";
@@ -89,7 +90,7 @@ export function TeamChip({
         <span className="rank-badge">
           {team.rank != null && `#${team.rank}`}
           {team.rank != null && team.record && " · "}
-          {team.record && `${team.record.w}/${team.record.l}/${team.record.t}`}
+          {team.record && fmtRecord(team.record)}
         </span>
       )}
     </Tag>

@@ -9,7 +9,7 @@ import { useNow } from "@/hooks/useNow";
 import type { MonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
 import type { SchoolEventDetail, TeamAtEvent } from "@/lib/school";
-import { fmtRelDay, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
+import { fmtRecord, fmtRelDay, rankColClass, fmtTime, fmtUntil, isCoop, matchLabel, matchStarted, playOrder, sideOf } from "@/lib/school-match";
 import { SkillsQuota, refOf } from "./match-parts";
 
 /*
@@ -172,6 +172,7 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
     return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? data.rankings[0]?.divisionId ?? null;
   });
   const rows = data.rankings.filter((r) => div == null || r.divisionId === div);
+  const rankCol = rankColClass(Math.max(0, ...rows.map((r) => r.rank)));
   const ctx = { data };
   if (!data.rankings.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noRankings}</div>;
   return (
@@ -183,16 +184,22 @@ export function RankTable({ data, ourIds, t }: { data: SchoolEventDetail; ourIds
             key={`${r.divisionId}:${r.teamId}`}
             data-our-row={ourIds.has(r.teamId) ? "" : undefined}
             className={cn(
-              "flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm",
+              "flex items-center gap-2 rounded-md border px-1.5 py-1.5 text-sm",
               ourIds.has(r.teamId) ? "state-active" : "border-transparent",
             )}
           >
-            <span className="fact w-8 shrink-0 text-right">{r.rank}</span>
+            <span className={cn("fact shrink-0 text-right", rankCol)}>{r.rank}</span>
             <span className="min-w-0 flex-1">
               <ScopedChip id={r.teamId} ctx={ctx} bare />
             </span>
-            <span className="fact shrink-0 text-muted-foreground">
-              {coop ? (r.avgPoints != null ? r.avgPoints.toFixed(1) : "—") : `${r.wins}-${r.losses}-${r.ties}`}
+            {/* Same two-line cell as Skills: value on top, matches played below. */}
+            <span className="shrink-0 text-right">
+              <span className="fact block">
+                {coop ? (r.avgPoints != null ? r.avgPoints.toFixed(1) : "—") : fmtRecord({ w: r.wins, l: r.losses, t: r.ties })}
+              </span>
+              <span className="block text-[11px] text-muted-foreground">
+                {t.played} <span className="font-mono tabular-nums">{r.played}/{r.total}</span>
+              </span>
             </span>
           </li>
         ))}
@@ -224,6 +231,7 @@ export function SkillsTable({ data, ourIds, t }: { data: SchoolEventDetail; ourI
     })),
   ];
   if (!rows.length) return <div className="py-8 text-center text-sm text-muted-foreground">{t.noSkills}</div>;
+  const rankCol = rankColClass(Math.max(0, ...rows.map((r) => r.rank ?? 0)));
   return (
     <div className="space-y-2">
       <ul className="space-y-1">
@@ -232,11 +240,11 @@ export function SkillsTable({ data, ourIds, t }: { data: SchoolEventDetail; ourI
             key={r.teamId}
             data-our-row={ourIds.has(r.teamId) ? "" : undefined}
             className={cn(
-              "flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm",
+              "flex items-center gap-2 rounded-md border px-1.5 py-1.5 text-sm",
               ourIds.has(r.teamId) ? "state-active" : "border-transparent",
             )}
           >
-            <span className="fact w-8 shrink-0 text-right">{r.rank ?? "—"}</span>
+            <span className={cn("fact shrink-0 text-right", rankCol)}>{r.rank ?? "—"}</span>
             <span className="min-w-0 flex-1">
               <ScopedChip id={r.teamId} ctx={ctx} bare />
             </span>
