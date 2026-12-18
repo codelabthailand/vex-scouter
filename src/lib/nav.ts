@@ -2,6 +2,7 @@ import {
   BarChart3,
   Cake,
   Calendar,
+  School,
   ListPlus,
   Star,
   Trophy,
@@ -32,6 +33,7 @@ export const PRIMARY_NAV: NavItem[] = [
     icon: Calendar,
     activeFor: ["/events", "/scout", "/iq", "/v5"],
   },
+  { href: "/school", label: "My School", icon: School },
   { href: "/watching", label: "Favorites", icon: Star },
   { href: "/profile", label: "My Team", icon: User },
 ];

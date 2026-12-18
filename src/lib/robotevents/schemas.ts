@@ -16,6 +16,7 @@ export const TeamSchema = z.object({
   organization: z.string().nullable().optional(),
   location: LocationSchema,
   grade: z.string().nullable().optional(),
+  registered: z.boolean().nullable().optional(),
 });
 export type Team = z.infer<typeof TeamSchema>;
 
