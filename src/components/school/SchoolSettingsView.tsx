@@ -45,7 +45,7 @@ export function SchoolSettingsView() {
 
   return (
     <div className="space-y-5">
-      <AppHeader back="/school" title={t.settings} />
+      <AppHeader back title={t.settings} />
 
       <Section title={t.myTeams} hint={t.myTeamsHint}>
         {SCHOOL_PROGRAMS.map((p) => {

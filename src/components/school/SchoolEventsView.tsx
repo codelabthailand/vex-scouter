@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronRight, Settings } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorAlert } from "@/components/ui/error-alert";
@@ -106,18 +106,7 @@ export function SchoolEventsView() {
       <AppHeader
         title={t.title}
         subtitle={data ? `${t.updated} ${fmtTime(new Date(data.generatedAt).toISOString(), t.locale)}` : undefined}
-        action={
-          <div className="flex items-center">
-            <RefreshButton loading={loading} onClick={() => void load(true)} label={t.refresh} />
-            <Link
-              href="/school/settings"
-              aria-label={t.settings}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-primary hover:bg-muted"
-            >
-              <Settings className="h-5 w-5" />
-            </Link>
-          </div>
-        }
+        action={<RefreshButton loading={loading} onClick={() => void load(true)} label={t.refresh} />}
       />
 
       {/* Filters on one row: program (logos) · my teams / whole school. */}
@@ -150,7 +139,7 @@ export function SchoolEventsView() {
         <EmptyState
           title={t.noMyTeams}
           action={
-            <Link href="/school/settings" className="text-sm font-semibold text-primary hover:underline">
+            <Link href="/settings" className="text-sm font-semibold text-primary hover:underline">
               {t.openSettings} →
             </Link>
           }

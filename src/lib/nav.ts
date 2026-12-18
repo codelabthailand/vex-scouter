@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Cake,
+  Settings,
   Calendar,
   School,
   ListPlus,
@@ -44,6 +45,8 @@ export const TOOLS_NAV: NavItem[] = [
   { href: "/awards", label: "Compare Awards", icon: Trophy },
   { href: "/manual", label: "Manual Compare", icon: ListPlus, activeFor: ["/compare"] },
   { href: "/age-check", label: "Age Check", icon: Cake },
+  // Coach-monitor settings (teams I coach, text size, theme, language).
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export const ALL_NAV: NavItem[] = [...PRIMARY_NAV, ...TOOLS_NAV];
