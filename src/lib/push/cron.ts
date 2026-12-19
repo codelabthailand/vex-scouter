@@ -4,22 +4,42 @@
  *     "result": a match of the team got a score → "2989A Q38: W 135–40"
  *     "next":   the team's next match is ≤ 15 min away (ETA incl. delay)
  * Teams are grouped per event so one event = one cached monitor build.
- * Each (device, match, kind) is claimed once in vexhub_push_sent.
+ * Each (device, match, kind) is claimed once in vexhub_push_sent — by a
+ * STABLE key (stableMatchId), never the RobotEvents match id, which changes
+ * on every sync.
  */
 import { getTeamEvents } from "@/lib/robotevents/events";
 import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findCurrentSeason } from "@/lib/robotevents/season";
 import { findProgram } from "@/lib/robotevents/programs";
-import type { EventRef } from "@/lib/robotevents/schemas";
+import type { EventRef, Match } from "@/lib/robotevents/schemas";
 import { getSchoolEvent } from "@/lib/school-monitor";
 import { isCoop, matchLabel, matchStarted, sideOf, timingOf } from "@/lib/school-match";
 import { claimSend, listSubscriptions, type PushSubRow } from "./store";
 import { sendPush } from "./send";
 
 const NEXT_WINDOW_MIN = 15;
-const RESULT_MAX_AGE_MS = 3 * 60 * 60 * 1000; // don't flood old results on first run
+// Only fresh results: a score that shows up later than this (data delay) is skipped,
+// and a first run / key change never floods old results.
+const RESULT_MAX_AGE_MS = 45 * 60 * 1000;
 
 const key = (n: string, p: string) => `${p}:${n.toUpperCase()}`;
+
+/**
+ * Stable id of a match for the send log. RobotEvents re-creates match rows on
+ * every sync (new `id` each time — 4,000+ repeat pushes on 19 Dec 2026), so
+ * the claim uses event + division + round + instance + match number instead.
+ * Fits a JS-safe bigint: event ≤ 9e6 · div/round/instance ≤ 99 · matchnum ≤ 999.
+ */
+const stableMatchId = (eventId: number, m: Match) =>
+  eventId * 1e9 + (m.division?.id ?? 0) * 1e7 + m.round * 1e5 + (m.instance ?? 0) * 1e3 + (m.matchnum ?? 0);
+
+/** Same for awards (ids may be re-created too): event + a hash of the title. */
+const stableAwardId = (eventId: number, title: string) => {
+  let h = 0;
+  for (const c of title) h = (h * 31 + c.charCodeAt(0)) % 1_000_000;
+  return eventId * 1e6 + h;
+};
 
 // Server runs in UTC (Vercel) — always format for Thai users explicitly.
 const timeOf = (iso: string, lang: string) =>
@@ -104,8 +124,8 @@ export async function runPushCron(now = Date.now()) {
           if (!s.notify_results) continue;
           const body = bodyOf(s.lang);
           // Claim even when old so it never fires later; send only if recent.
-          if ((await claimSend(s.endpoint, m.id, "result")) && recent) {
-            if (await sendPush(s, { title: `${x.team.number} ${x.team.teamName ?? ""}`.trim(), body, url, tag: `r${m.id}` })) stats.sent++;
+          if ((await claimSend(s.endpoint, stableMatchId(eventId, m), "result")) && recent) {
+            if (await sendPush(s, { title: `${x.team.number} ${x.team.teamName ?? ""}`.trim(), body, url, tag: `r${stableMatchId(eventId, m)}` })) stats.sent++;
           }
         }
       }
@@ -116,8 +136,8 @@ export async function runPushCron(now = Date.now()) {
         for (const s of followers) {
           if (!s.notify_results) continue;
           try {
-            if (await claimSend(s.endpoint, a.id, "award")) {
-              if (await sendPush(s, { title: textOf(s.lang).award(x.team.number), body: a.title, url, tag: `a${a.id}` })) stats.sent++;
+            if (await claimSend(s.endpoint, stableAwardId(eventId, a.title), "award")) {
+              if (await sendPush(s, { title: textOf(s.lang).award(x.team.number), body: a.title, url, tag: `a${stableAwardId(eventId, a.title)}` })) stats.sent++;
             }
           } catch (e) {
             // Table not migrated for "award" yet (check constraint) — skip, never break match pushes.
@@ -136,8 +156,8 @@ export async function runPushCron(now = Date.now()) {
             if (!s.notify_next) continue;
             const tx = textOf(s.lang);
             const body = `${matchLabel(next)} · ~${timeOf(x.eta, s.lang)} · ${next.field ?? ""}${x.ahead != null ? ` · ${tx.queue(x.ahead)}` : ""}`;
-            if (await claimSend(s.endpoint, next.id, "next")) {
-              if (await sendPush(s, { title: tx.soon(x.team.number, Math.max(0, mins)), body, url, tag: `n${next.id}` })) stats.sent++;
+            if (await claimSend(s.endpoint, stableMatchId(eventId, next), "next")) {
+              if (await sendPush(s, { title: tx.soon(x.team.number, Math.max(0, mins)), body, url, tag: `n${stableMatchId(eventId, next)}` })) stats.sent++;
             }
           }
         }
