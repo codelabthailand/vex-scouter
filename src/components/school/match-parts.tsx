@@ -101,7 +101,14 @@ export function PredictLine({ match, t }: { match: Match; t: MonitorText }) {
       >
         <span className="text-muted-foreground">{p.coop ? "" : t.predWinChance}</span>
         {!p.coop && p.enough && p.pRed != null && <WinBar pRed={p.pRed} className="max-w-24 flex-1" />}
-        <span className={cn("min-w-0 flex-1 truncate font-semibold", side)}>{predText(p, t)}</span>
+        {/* Card line: short form ("Red 62%") — the label + bar already say "win chance". */}
+        <span className={cn("min-w-0 flex-1 truncate font-semibold", side)}>
+          {!p.coop && p.enough && p.pRed != null
+            ? p.pRed >= 0.5
+              ? `${t.predRed} ${pct(p.pRed)}`
+              : `${t.predBlue} ${pct(1 - p.pRed)}`
+            : predText(p, t)}
+        </span>
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
       </button>
       <MatchSheet match={match} p={p} open={open} onOpenChange={setOpen} t={t} />

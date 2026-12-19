@@ -53,7 +53,8 @@ export function TeamChip({
   /** Our own team — bold outline so it stands out in a row. */
   highlight?: boolean;
   /** "plain" = no box/border (screen titles); "chip" = pill (default);
-   *  "compact" = number only, small pill (dense rows like played matches). */
+   *  "compact" = number + rank only, small pill (dense rows like played matches —
+   *  owner: show each team's rank there too). */
   variant?: "chip" | "plain" | "compact";
   /** "lg" = header size (team card / team screen title): every part one step up. */
   size?: "md" | "lg";
@@ -101,6 +102,7 @@ export function TeamChip({
           {maxName ? shortText(team.name, maxName) : team.name}
         </span>
       )}
+      {variant === "compact" && team.rank != null && <span className="rank-badge">#{team.rank}</span>}
       {variant !== "compact" && (team.rank != null || team.record || team.avg != null) && (
         <span className={lg ? "rank-badge-lg" : "rank-badge"}>
           {team.rank != null && `#${team.rank}`}
