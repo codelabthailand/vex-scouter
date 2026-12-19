@@ -80,10 +80,23 @@ export function PullToRefresh({
     window.addEventListener("touchstart", onStart, { passive: true });
     window.addEventListener("touchmove", onMove, { passive: true });
     window.addEventListener("touchend", onEnd, { passive: true });
+    // iOS cancels a gesture (system swipe, app switch, alert) with touchcancel,
+    // not touchend — without this the page stayed pulled down until reload.
+    const onCancel = () => {
+      if (!start.current) return;
+      start.current = null;
+      setDragging(false);
+      if (!busyRef.current) {
+        pullRef.current = 0;
+        setPull(0);
+      }
+    };
+    window.addEventListener("touchcancel", onCancel, { passive: true });
     return () => {
       window.removeEventListener("touchstart", onStart);
       window.removeEventListener("touchmove", onMove);
       window.removeEventListener("touchend", onEnd);
+      window.removeEventListener("touchcancel", onCancel);
     };
   }, []);
 

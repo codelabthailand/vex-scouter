@@ -110,7 +110,10 @@ export function SchoolEventView({
   const live = data?.timing === "live";
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 15_000);
-    const refresh = live ? setInterval(() => void load(false), REFRESH_MS) : null;
+    // fresh: the server re-fetches parts older than 15 s right away (one lock per
+    // part, so many viewers ≠ many upstream calls). Without it the poll got the
+    // old snapshot and only triggered a background refresh → scores a round late.
+    const refresh = live ? setInterval(() => void load(true), REFRESH_MS) : null;
     return () => {
       clearInterval(tick);
       if (refresh) clearInterval(refresh);
@@ -137,7 +140,14 @@ export function SchoolEventView({
   const ourIds = useMemo(() => new Set((data?.teams ?? []).map((x) => x.team.id)), [data]);
   // Win chance on upcoming matches (lib/predict), from every match of the event.
   const predictModels = useMemo(
-    () => (data ? buildPredictModels(data.allMatches ?? [], data.program === "VIQRC") : null),
+    () =>
+      data
+        ? buildPredictModels(
+            data.allMatches ?? [],
+            data.program === "VIQRC",
+            Object.fromEntries(data.rankings.map((r) => [String(r.teamId), r.avgPoints])),
+          )
+        : null,
     [data],
   );
 
@@ -306,7 +316,7 @@ function TeamCard({
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
           <TeamChip team={self} variant="plain" size="lg" />
-          <EventStats matches={matches} teamId={team.id} skills={x.skills} t={t} />
+          <EventStats matches={matches} teamId={team.id} skills={x.skills} t={t} compact />
         </div>
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </Link>

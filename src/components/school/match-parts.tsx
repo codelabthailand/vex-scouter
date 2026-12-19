@@ -170,7 +170,7 @@ function MatchSheet({
           <div className="space-y-2">
             <div className="flex justify-between text-xs text-muted-foreground">
               <span>{t.predTeams}</span>
-              <span>OPR</span>
+              <span>{p.coop ? t.podiumAvg : "OPR"}</span>
             </div>
             {sides.map((side, i) => (
               <ul key={side.color} className={cn("space-y-2", i > 0 && "border-t pt-2")}>
@@ -180,7 +180,9 @@ function MatchSheet({
                       <ScopedChip id={id} alliance={side.color} />
                     </span>
                     <span className="shrink-0 text-right">
-                      <span className="fact block">{model?.opr[String(id)]?.toFixed(1) ?? "—"}</span>
+                      <span className="fact block">
+                        {(p.coop ? model?.avg[String(id)] : model?.opr[String(id)])?.toFixed(1) ?? "—"}
+                      </span>
                       <span className="block text-xs text-muted-foreground">
                         {t.played} <span className="font-mono tabular-nums">{model?.played[id] ?? 0}</span>
                       </span>
@@ -191,8 +193,8 @@ function MatchSheet({
             ))}
           </div>
 
-          <p className="text-xs text-muted-foreground">{t.predNote}</p>
-          <Link href="/guide#opr" className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
+          <p className="text-xs text-muted-foreground">{p.coop ? t.predNoteIQ : t.predNote}</p>
+          <Link href={p.coop ? "/guide#avg" : "/guide#opr"} className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
             <CircleHelp className="h-3.5 w-3.5" />
             {t.guideLink}
           </Link>
@@ -512,6 +514,7 @@ export function EventStats({
   skills,
   t,
   className,
+  compact = false,
 }: {
   matches: Match[];
   teamId: number;
@@ -524,6 +527,8 @@ export function EventStats({
   } | null;
   t: MonitorText;
   className?: string;
+  /** Card header: IQ (one more item, "Max") drops the D/P breakdown so it stays on one line. */
+  compact?: boolean;
 }) {
   // Qualification matches only — same basis as the official rank/average
   // (practice matches made Avg differ from the chip's number).
@@ -541,6 +546,9 @@ export function EventStats({
     key: "skills",
     label: t.skills,
     value: skills ? (
+      compact && coop ? (
+        skills.total
+      ) : (
       <>
         {skills.total}{" "}
         <span className="text-xs font-normal">
@@ -554,6 +562,7 @@ export function EventStats({
           )
         </span>
       </>
+      )
     ) : (
       "—"
     ),

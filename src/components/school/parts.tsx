@@ -27,13 +27,17 @@ export function ProgramTabs({
   value,
   onChange,
   counts,
+  size = "md",
 }: {
   value: ProgramCode;
   onChange: (p: ProgramCode) => void;
   counts?: Partial<Record<ProgramCode, number>>;
+  /** "lg": full-width, taller tabs with bigger logos (Favorites — owner). */
+  size?: "md" | "lg";
 }) {
+  const lg = size === "lg";
   return (
-    <div className="inline-flex rounded-lg border border-border bg-card p-1">
+    <div className={cn("rounded-lg border border-border bg-card p-1", lg ? "grid grid-cols-2 gap-1" : "inline-flex")}>
       {SCHOOL_PROGRAMS.map((p) => {
         const on = p.program === value;
         return (
@@ -43,13 +47,14 @@ export function ProgramTabs({
             onClick={() => onChange(p.program)}
             aria-pressed={on}
             className={cn(
-              "flex items-center gap-2 rounded-md px-3 py-1.5 transition-colors",
+              "flex items-center justify-center gap-2 rounded-md px-3 transition-colors",
+              lg ? "py-2.5" : "py-1.5",
               on ? "bg-muted shadow-sm" : "opacity-50 hover:opacity-80",
             )}
           >
-            <ProgramLogo program={p.program} className="h-7" />
+            <ProgramLogo program={p.program} className={lg ? "h-9" : "h-7"} />
             {counts?.[p.program] != null && (
-              <span className="font-mono text-sm font-semibold">{counts[p.program]}</span>
+              <span className={cn("font-mono font-semibold", lg ? "text-base" : "text-sm")}>{counts[p.program]}</span>
             )}
           </button>
         );

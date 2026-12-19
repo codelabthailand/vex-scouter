@@ -20,7 +20,7 @@ import { teamScreenHref } from "@/components/TeamStats";
 import { useNow } from "@/hooks/useNow";
 import { cn } from "@/lib/utils";
 import { EventStats, NextFacts } from "./match-parts";
-import { LiveDot, ProgramLogo } from "./parts";
+import { LiveDot, ProgramTabs } from "./parts";
 
 const LIVE_REFRESH_MS = 60_000;
 
@@ -69,6 +69,18 @@ export function FavoritesView() {
     }
     return [...m.entries()].sort(([a], [b]) => (a === "VIQRC" ? -1 : b === "VIQRC" ? 1 : 0));
   }, [items, liveOnly, isLive]);
+
+  // IQ | V5 tabs (owner): one program at a time. Default = the one with teams
+  // competing now, else the first that has favorites.
+  const [picked, setPicked] = useState<ProgramCode | null>(null);
+  const counts = useMemo(
+    () => Object.fromEntries(groups.map(([p, list]) => [p, list.length])) as Partial<Record<ProgramCode, number>>,
+    [groups],
+  );
+  const program: ProgramCode =
+    picked ??
+    ((items.find(isLive)?.program ?? groups[0]?.[0] ?? "VIQRC") as ProgramCode);
+  const shown = groups.filter(([p]) => p === program);
 
   // Live event detail: favorites at the same event share ONE request
   // (?track=A,B), so a screen of starred teams is a couple of calls.
@@ -150,12 +162,14 @@ export function FavoritesView() {
           }
         />
         {mounted && !items.length && <EmptyState icon={<Star className="h-8 w-8" />} title={t.favoritesEmpty} />}
-        {mounted && liveOnly && !groups.length && (
-          <p className="py-8 text-center text-sm text-muted-foreground">{t.noLiveFavorites}</p>
+        {mounted && items.length > 0 && (
+          <ProgramTabs value={program} onChange={setPicked} counts={counts} size="lg" />
         )}
-        {groups.map(([program, list]) => (
+        {mounted && items.length > 0 && !shown.length && (
+          <p className="py-8 text-center text-sm text-muted-foreground">{liveOnly ? t.noLiveFavorites : t.favoritesEmpty}</p>
+        )}
+        {shown.map(([program, list]) => (
           <section key={program} data-program={program} className="space-y-1.5">
-            <ProgramLogo program={program as ProgramCode} className="h-6" />
             <ul className="space-y-2">
               {list.map((it) => {
                 const k = favKey(program, it.teamNumber);
@@ -224,7 +238,7 @@ function FavoriteRow({
             variant="plain"
             size="lg"
           />
-          {x && <EventStats matches={x.matches} teamId={x.team.id} skills={x.skills} t={t} />}
+          {x && <EventStats matches={x.matches} teamId={x.team.id} skills={x.skills} t={t} compact />}
         </div>
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </Link>

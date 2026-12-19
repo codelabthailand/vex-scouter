@@ -313,10 +313,12 @@ export function getSchoolEvent(
           qual.set(x.team.id, c);
         }
     }
-    // OPR / DPR / CCWM per division (one regression per division).
+    // OPR / DPR / CCWM per division (one regression per division) — V5 only.
+    // IQ: two teams share one score and each plays ~6 matches, so splitting the
+    // score per team is unstable (owner caught 3883V avg 201 → "OPR" 55).
     const power = new Map<number, PowerRating>();
-    for (const arr of byDivision.values())
-      for (const [id, p] of powerRatings(arr, program === "VIQRC")) power.set(id, p);
+    if (program !== "VIQRC")
+      for (const arr of byDivision.values()) for (const [id, p] of powerRatings(arr, false)) power.set(id, p);
     const rankRows: RankRow[] = rankings
       .map((r) => ({
         opr: power.get(r.team.id)?.opr ?? null,

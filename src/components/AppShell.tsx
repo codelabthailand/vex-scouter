@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -107,7 +108,40 @@ function TopBar() {
   );
 }
 
+/**
+ * iOS home-screen app: after the keyboard closes (or the viewport changes),
+ * WebKit can leave `position: fixed` elements offset, so the bottom bar rode
+ * up with the cards until the app was relaunched (owner, 19 Dec 2026).
+ * Re-applying the scroll position makes WebKit re-anchor fixed elements.
+ */
+function useFixedReanchor() {
+  useEffect(() => {
+    const vv = window.visualViewport;
+    let id = 0;
+    const nudge = () => {
+      cancelAnimationFrame(id);
+      id = requestAnimationFrame(() => window.scrollTo(window.scrollX, window.scrollY));
+    };
+    const onFocusOut = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) setTimeout(nudge, 50);
+    };
+    vv?.addEventListener("resize", nudge);
+    window.addEventListener("focusout", onFocusOut);
+    window.addEventListener("orientationchange", nudge);
+    document.addEventListener("visibilitychange", nudge);
+    return () => {
+      cancelAnimationFrame(id);
+      vv?.removeEventListener("resize", nudge);
+      window.removeEventListener("focusout", onFocusOut);
+      window.removeEventListener("orientationchange", nudge);
+      document.removeEventListener("visibilitychange", nudge);
+    };
+  }, []);
+}
+
 function BottomTabBar() {
+  useFixedReanchor();
   const pathname = usePathname();
   // Each tab remembers its last screen; tapping the active tab → its root.
   const tabs = useTabMemory(PRIMARY_NAV, pathname, TOOLS_NAV);

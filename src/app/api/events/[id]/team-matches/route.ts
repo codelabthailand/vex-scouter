@@ -93,6 +93,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const predict = buildPredictModels(
       data.matches.filter((m) => !divisionId || m.division?.id === divisionId),
       programCode === "VIQRC",
+      Object.fromEntries(data.rankings.map((r) => [String(r.team.id), r.average_points ?? null])),
     );
 
     mark("total", t0);

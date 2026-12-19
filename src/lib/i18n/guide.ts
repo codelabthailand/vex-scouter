@@ -58,7 +58,7 @@ const th: GuideSection[] = [
       {
         id: "opr-note",
         term: "ข้อควรรู้",
-        body: "เป็นค่าประมาณทางสถิติ ช่วงต้นรายการ (แข่งไปไม่กี่แมตช์) ตัวเลขยังแกว่งมาก ควรดูหลังแต่ละทีมแข่งไปแล้ว 4–5 แมตช์ขึ้นไป",
+        body: "เป็นค่าประมาณทางสถิติ ช่วงต้นรายการ (แข่งไปไม่กี่แมตช์) ตัวเลขยังแกว่งมาก ควรดูหลังแต่ละทีมแข่งไปแล้ว 4–5 แมตช์ขึ้นไป · ใช้กับ V5 เท่านั้น — VEX IQ สองทีมได้คะแนนเดียวกัน แยกส่วนของแต่ละทีมไม่ได้ จึงดูคะแนนเฉลี่ยแทน",
       },
     ],
   },
@@ -161,7 +161,7 @@ const en: GuideSection[] = [
       {
         id: "opr-note",
         term: "Good to know",
-        body: "These are statistical estimates. Early in an event (few matches played) they jump around — trust them once teams have played 4–5 matches.",
+        body: "These are statistical estimates. Early in an event (few matches played) they jump around — trust them once teams have played 4–5 matches. V5 only: VEX IQ teams share one score, so a per-team share can't be split out — use the average instead.",
       },
     ],
   },
