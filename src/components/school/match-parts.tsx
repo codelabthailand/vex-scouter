@@ -417,20 +417,26 @@ export function PlayedRow({ m, teamId, t }: { m: Match; teamId: number; t: Monit
       </span>
       {/* One line per side, same icons as the next-match card (no floating "vs" word). */}
       <span className="flex min-w-0 flex-1 flex-col gap-1">
+        {/* Icon column + chips column (like Line): a wrapped chip lines up under
+            the first chip, never under the icon (owner). */}
         {side.partners.length > 0 && (
-          <span className="flex min-w-0 flex-wrap items-center gap-1">
-            <Handshake className="h-4 w-4 shrink-0 text-muted-foreground" aria-label={coop ? t.with : t.partner} />
-            {side.partners.map((id) => (
-              <ScopedChip key={id} id={id} alliance={coop ? "none" : ours} variant="compact" />
-            ))}
+          <span className="grid min-w-0 grid-cols-[1rem_minmax(0,1fr)] items-start gap-1">
+            <Handshake className="mt-1 h-4 w-4 text-muted-foreground" aria-label={coop ? t.with : t.partner} />
+            <span className="flex min-w-0 flex-wrap gap-1">
+              {side.partners.map((id) => (
+                <ScopedChip key={id} id={id} alliance={coop ? "none" : ours} variant="compact" />
+              ))}
+            </span>
           </span>
         )}
         {!coop && side.opponents.length > 0 && (
-          <span className="flex min-w-0 flex-wrap items-center gap-1">
-            <Swords className="h-4 w-4 shrink-0 text-muted-foreground" aria-label={t.vs} />
-            {side.opponents.map((id) => (
-              <ScopedChip key={id} id={id} alliance={otherAlliance(ours)} variant="compact" />
-            ))}
+          <span className="grid min-w-0 grid-cols-[1rem_minmax(0,1fr)] items-start gap-1">
+            <Swords className="mt-1 h-4 w-4 text-muted-foreground" aria-label={t.vs} />
+            <span className="flex min-w-0 flex-wrap gap-1">
+              {side.opponents.map((id) => (
+                <ScopedChip key={id} id={id} alliance={otherAlliance(ours)} variant="compact" />
+              ))}
+            </span>
           </span>
         )}
       </span>
