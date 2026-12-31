@@ -427,7 +427,7 @@ function EventTabs({
   ];
   const picked = more.find(([k]) => k === value);
   return (
-    <div className="grid grid-cols-[repeat(3,minmax(0,1fr))_auto] gap-1 app-card p-1">
+    <div className="seg-row">
       {main.map(([k, label]) => (
         <button key={k} type="button" onClick={() => onChange(k)} aria-pressed={value === k} data-on={value === k} className="seg-tab">
           <span className="truncate">{label}</span>

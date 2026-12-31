@@ -230,9 +230,15 @@
 
 /* Two levels of switches never share a colour (owner, 1 Jan 2027):
    seg-tab = sections of a screen, black when picked (white on dark);
+   seg-row = the bar around seg-tabs: every tab gets the room its word needs
+   plus an equal share of what is left, so a long name never touches its edge;
    filter-on = filter inside a section, soft tint of the program colour. */
+@utility seg-row {
+  @apply app-card flex gap-1 p-1;
+}
 @utility seg-tab {
-  @apply flex min-w-0 items-center justify-center gap-1 rounded-md px-1 py-2 text-sm font-medium text-muted-foreground outline-none;
+  border-radius: calc(var(--radius) - 0.25rem); /* follows the bar's corner */
+  @apply flex min-w-0 flex-auto items-center justify-center gap-1 px-2 py-2 sm:px-4 text-sm font-medium text-muted-foreground outline-none;
   &[data-on="true"] {
     background-color: var(--foreground);
     color: var(--background);
