@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, ArrowDown } from "lucide-react";
+import { ArrowDown } from "lucide-react";
+import { BrandLoader } from "@/components/ui/brand-loader";
 import { cn } from "@/lib/utils";
 
 /**
@@ -113,7 +114,7 @@ export function PullToRefresh({
       >
         <span className="mt-3 flex h-9 w-9 items-center justify-center rounded-full bg-card text-primary shadow-md">
           {busy ? (
-            <Loader2 className="h-5 w-5 animate-spin" />
+            <BrandLoader className="h-5" />
           ) : (
             <ArrowDown className={cn("h-5 w-5 transition-transform", ready && "rotate-180")} />
           )}

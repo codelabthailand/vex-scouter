@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingState } from "@/components/ui/loading-state";
 import { useFavorites } from "@/lib/favorites";
 import { loadCodelabTeams, storedCodelabTeams } from "@/lib/codelab-teams";
 import { useMonitorText } from "@/lib/i18n/monitor";
@@ -82,11 +82,7 @@ export function TeamPicker() {
       </div>
 
       {(!mounted || (!roster && !failed)) && (
-        <div className="grid grid-cols-2 gap-2.5">
-          {Array.from({ length: 8 }, (_, i) => (
-            <Skeleton key={i} className="h-20 rounded-lg" />
-          ))}
-        </div>
+        <LoadingState size="md" label={t.loading} />
       )}
       {failed && !roster && <p className="app-card px-4 py-3 text-sm">{t.pickFailed}</p>}
 

@@ -2,14 +2,13 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BrandLoader } from "./brand-loader";
 
 type LoadingStateProps = {
   label?: React.ReactNode;
   /**
-   * sm: tight inline spinner (h-3.5 + text-xs). Use inside cards / sections.
+   * sm: small CodeLab logo loader in its own box. Use inside cards / sections.
    * md: CodeLab logo loader fixed to the middle of the screen. Page placeholder.
    */
   size?: "sm" | "md";
@@ -17,10 +16,10 @@ type LoadingStateProps = {
 };
 
 /**
- * Standard inline loading indicator: spinner + optional label.
+ * THE loading look of the app: the CodeLab logo filling with water. No blinking placeholders, no plain spinners.
  */
 export function LoadingState({
-  label = "Loading…",
+  label,
   size = "sm",
   className,
 }: LoadingStateProps) {
@@ -32,13 +31,8 @@ export function LoadingState({
     return <PageLoader label={label} className={className} />;
   }
   return (
-    <div
-      className={cn(
-        "flex items-center gap-2 text-xs text-muted-foreground",
-        className,
-      )}
-    >
-      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+    <div className={cn("flex items-center justify-center gap-3 py-2 text-sm text-muted-foreground", className)}>
+      <BrandLoader className="h-10" />
       {label}
     </div>
   );

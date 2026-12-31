@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import type { ProgramCode } from "@/lib/robotevents/programs";
 import { SCHOOL_PROGRAMS } from "@/lib/school";
+import { fmtRange } from "@/lib/school-match";
 
 /** Pulsing dot = live; takes the surrounding text colour (red text → red dot, white on a red pill). */
 export function LiveDot() {
@@ -60,5 +61,34 @@ export function ProgramTabs({
         );
       })}
     </div>
+  );
+}
+
+/** Calendar page with the event's days, big: "ม.ค. / 9–10". `muted` = over. */
+export function DateTile({
+  start,
+  end,
+  locale,
+  size = "md",
+  muted = false,
+}: {
+  start?: string | null;
+  end?: string | null;
+  locale?: string;
+  size?: "md" | "lg";
+  muted?: boolean;
+}) {
+  if (!start) return null;
+  const part = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleDateString(locale, o);
+  const both = (o: Intl.DateTimeFormatOptions) => {
+    const a = part(start, o);
+    const b = end ? part(end, o) : a;
+    return a === b ? a : `${a}–${b}`;
+  };
+  return (
+    <span className="date-tile" data-size={size} data-muted={muted} role="img" aria-label={fmtRange(start, end, locale)}>
+      <span className="date-tile-month">{both({ month: "short" })}</span>
+      <span className="date-tile-day">{both({ day: "numeric" })}</span>
+    </span>
   );
 }

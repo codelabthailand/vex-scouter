@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 /*
@@ -22,10 +23,12 @@ const WAVE =
   "M0,12 Q39,0 78,12 T156,12 T234,12 T312,12 T390,12 T468,12 T546,12 T624,12 V420 H0 Z";
 
 export function BrandLoader({ className }: { className?: string }) {
+  // Own id per loader: a clip shared with a hidden one would vanish with it.
+  const clip = `water-${useId().replace(/\W/g, "")}`;
   return (
     <svg viewBox="0 0 311.9 278.3" className={cn("h-16 w-auto text-primary", className)} role="img" aria-label="Loading">
       <defs>
-        <clipPath id="brand-loader-clip">
+        <clipPath id={clip}>
           {PATHS.map((d) => (
             <path key={d} d={d} />
           ))}
@@ -46,7 +49,7 @@ export function BrandLoader({ className }: { className?: string }) {
       </g>
 
       {/* Water: a wave sliding sideways while the level rises, clipped to the logo */}
-      <g clipPath="url(#brand-loader-clip)">
+      <g clipPath={`url(#${clip})`}>
         <g>
           <animateTransform
             attributeName="transform"

@@ -10,7 +10,7 @@ import { PullToRefresh } from "@/components/PullToRefresh";
 import { TeamChip } from "@/components/TeamChip";
 import { teamScreenHref } from "@/components/TeamStats";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingState } from "@/components/ui/loading-state";
 import { Switch } from "@/components/ui/switch";
 import { useNow } from "@/hooks/useNow";
 import { useFavorites } from "@/lib/favorites";
@@ -19,12 +19,12 @@ import { useMonitorText, type MonitorText } from "@/lib/i18n/monitor";
 import { mapWithConcurrency } from "@/lib/robotevents/pool";
 import type { ProgramCode } from "@/lib/robotevents/programs";
 import type { SchoolEventDetail, SchoolEventItem } from "@/lib/school";
-import { fmtRange, matchStarted, readLocal, writeLocal } from "@/lib/school-match";
+import { matchStarted, readLocal, writeLocal } from "@/lib/school-match";
 import type { WatchedTeam } from "@/lib/watchlist";
 import { eventCacheKey, useEventScope } from "./event-scope";
 import { EventStats, MatchScope, NextFacts } from "./match-parts";
 import { NotifyInvite } from "./NotifyInvite";
-import { LiveDot, ProgramTabs } from "./parts";
+import { DateTile, LiveDot, ProgramTabs } from "./parts";
 import { EventGroups, EventRow } from "./SchoolEventsView";
 import { TeamCard } from "./SchoolEventView";
 
@@ -108,7 +108,7 @@ export function MyTeamsView() {
       const next: Record<string, FavEntry> = { ...readFavStats() };
       await mapWithConcurrency(items, 2, async (it) => {
         const e = await prefetchFavStats(it.program, it.teamNumber, force);
-        // No answer (offline, unknown team): an empty list ends the skeleton.
+        // No answer (offline, unknown team): an empty list ends the loading.
         next[keyOf(it)] = e ?? next[keyOf(it)] ?? { at: 0, events: [] };
         setEvents((cur) => ({ ...cur, [keyOf(it)]: next[keyOf(it)] }));
       });
@@ -150,7 +150,7 @@ export function MyTeamsView() {
         }
       />
       <div className="space-y-4">
-        {!items.length && <Skeleton className="h-52 w-full rounded-lg" />}
+        {!items.length && <LoadingState size="md" label={t.loading} />}
         {one && (
           <OneTeam it={one} entry={events[keyOf(one)]} detail={details[currentEvent(events[keyOf(one)])?.event.id ?? 0]} t={t} />
         )}
@@ -168,7 +168,7 @@ function OneTeam({ it, entry, detail, t }: { it: WatchedTeam; entry: FavEntry | 
   const now = useNow();
   const scope = useEventScope(detail);
   const cur = currentEvent(entry);
-  if (!entry) return <Skeleton className="h-52 w-full rounded-lg" />;
+  if (!entry) return <LoadingState size="md" label={t.loading} />;
 
   const info = entry.events[0]?.teams[0];
   const chip = <TeamChip team={{ number: it.teamNumber, name: info?.teamName ?? it.teamName, country: info?.country }} variant="plain" size="lg" />;
@@ -185,12 +185,15 @@ function OneTeam({ it, entry, detail, t }: { it: WatchedTeam; entry: FavEntry | 
     return (
       <Link href={teamHref} data-program={it.program} className="app-card block space-y-3 px-4 py-4">
         {chip}
-        <span className="block">
-          <span className="block text-sm text-muted-foreground">{t.nextEvent}</span>
-          <span className="block text-3xl font-bold leading-tight text-primary">{whenText(cur.event.start, now, t)}</span>
+        <span className="flex items-center gap-4">
+          <DateTile start={cur.event.start} end={cur.event.end} locale={t.locale} size="lg" />
+          <span className="min-w-0">
+            <span className="block text-base text-muted-foreground">{t.nextEvent}</span>
+            <span className="block text-2xl font-bold leading-tight text-primary">{whenText(cur.event.start, now, t)}</span>
+          </span>
         </span>
         <span className="flex items-center gap-2">
-          <EventFacts e={cur} t={t} />
+          <EventFacts e={cur} />
           <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
         </span>
       </Link>
@@ -207,7 +210,7 @@ function OneTeam({ it, entry, detail, t }: { it: WatchedTeam; entry: FavEntry | 
       ) : (
         <div className="app-card space-y-3 px-4 py-4">
           {chip}
-          <Skeleton className="h-24 w-full" />
+          <LoadingState label={t.loading} />
         </div>
       )}
       <div className="grid grid-cols-2 gap-2">
@@ -234,12 +237,11 @@ function LiveLine({ e }: { e: SchoolEventItem }) {
   );
 }
 
-function EventFacts({ e, t }: { e: SchoolEventItem; t: MonitorText }) {
+function EventFacts({ e }: { e: SchoolEventItem }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="line-clamp-2 text-base font-semibold leading-snug">{e.event.name}</span>
       <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-        <span>{fmtRange(e.event.start, e.event.end, t.locale)}</span>
         <span className="inline-flex min-w-0 items-center gap-1.5">
           <Flag country={e.event.country} />
           {[e.event.city, e.event.country].filter(Boolean).join(", ")}
@@ -366,15 +368,18 @@ function TeamRow({ it, entry, live, t }: { it: WatchedTeam; entry: FavEntry | un
             variant="plain"
             size="lg"
           />
-          {!entry && <Skeleton className="h-10 w-full" />}
+          {!entry && <LoadingState label={t.loading} />}
           {entry && !cur && <span className="block text-sm text-muted-foreground">{t.noNextEvent}</span>}
           {isLive && <LiveLine e={cur} />}
           {isLive && x && <EventStats matches={x.matches} teamId={x.team.id} skills={x.skills} t={t} compact />}
           {next && x && <NextFacts match={next} queue={x.ahead != null ? { ahead: x.ahead, eta: x.eta, nowLabel: x.nowLabel } : null} now={now} t={t} />}
           {cur && !isLive && (
-            <span className="block">
-              <span className="block text-lg font-bold text-primary">{whenText(cur.event.start, now, t)}</span>
-              <EventFacts e={cur} t={t} />
+            <span className="flex items-start gap-3">
+              <DateTile start={cur.event.start} end={cur.event.end} locale={t.locale} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-bold leading-snug text-primary">{whenText(cur.event.start, now, t)}</span>
+                <EventFacts e={cur} />
+              </span>
             </span>
           )}
         </span>

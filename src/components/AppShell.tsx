@@ -41,11 +41,11 @@ export function AppShell({
   bare?: boolean;
 }) {
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className={cn("min-h-screen text-foreground", bare ? "app-stage" : "bg-background")}>
       {!bare && <TopBar />}
       {/* Wrapper holds main + footer so pb-24 clears the fixed BottomTabBar
           for the LAST in-flow element on the page (the footer). */}
-      <div className="pb-24">
+      <div className={cn("pb-24", bare && "app-column")}>
         <main
           className={cn(
             "mx-auto w-full px-4",
@@ -142,7 +142,7 @@ function BottomTabBar() {
   const tabs = useTabMemory(PRIMARY_NAV, pathname, TOOLS_NAV);
   const [more, setMore] = useState(false);
   return (
-    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_var(--border)]">
+    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-lg bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_var(--border)]">
       <div className="mx-auto flex h-[var(--tabbar-h)] w-full max-w-lg items-stretch px-2">
         {PRIMARY_NAV.map((item) => (
           <TabLink

@@ -3,7 +3,7 @@ import {
   Cake,
   Settings,
   Search,
-  Activity,
+  CalendarDays,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -26,7 +26,7 @@ export const PRIMARY_NAV: NavItem[] = [
   // Home: how my team(s) are doing, one or many.
   { href: "/", label: "navTeams", icon: Users, activeFor: ["/teams"] },
   // Every event my teams enter.
-  { href: "/monitor", label: "navEvents", icon: Activity },
+  { href: "/monitor", label: "navEvents", icon: CalendarDays },
   // Any team number → its events → the live event screen (no league pick).
   { href: "/find", label: "navFind", icon: Search },
 ];

@@ -58,6 +58,7 @@
   --brand: hsl(4 69% 50%); /* header bar, both themes */
   --card-shadow: 0 1px 2px rgb(28 25 23 / 0.04), 0 4px 14px rgb(28 25 23 / 0.05);
   --tabbar-h: 3.75rem;
+  --stage: hsl(20 8% 20%); /* both sides of the app on a computer */
   --foreground: oklch(0.145 0 0);
 
   --card: oklch(1 0 0);
@@ -108,6 +109,7 @@
 
 .dark {
   --brand: hsl(4 62% 40%);
+  --stage: oklch(0.26 0 0);
   --card-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.08);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
@@ -264,6 +266,42 @@
     outline-color: var(--primary);
     background-color: color-mix(in oklab, var(--primary) 9%, var(--card));
   }
+}
+
+/* Date of an event as a calendar page: month strip + big day numbers. */
+@utility date-tile {
+  @apply flex w-[5.25rem] shrink-0 flex-col overflow-hidden rounded-md text-center;
+  background-color: color-mix(in oklab, var(--primary) 10%, var(--card));
+  .state-active & {
+    background-color: var(--card); /* the live card has the same tint */
+  }
+  &[data-size="lg"] {
+    width: 8.25rem;
+  }
+  &[data-muted="true"] {
+    --primary: var(--muted-foreground);
+    --primary-foreground: var(--card);
+  }
+}
+@utility date-tile-month {
+  @apply bg-primary px-1 text-sm font-semibold leading-6 text-primary-foreground;
+  [data-size="lg"] > & {
+    @apply text-base leading-7;
+  }
+}
+@utility date-tile-day {
+  @apply whitespace-nowrap px-1 py-1.5 text-2xl font-bold leading-none tracking-tight;
+  [data-size="lg"] > & {
+    @apply py-2 text-4xl;
+  }
+}
+
+/* Computer: the app is a phone-wide column on a solid ground. */
+@utility app-stage {
+  background-color: var(--stage);
+}
+@utility app-column {
+  @apply mx-auto min-h-screen w-full max-w-lg bg-background;
 }
 
 /* Bottom sheet on phones, centred dialog from sm up. */
