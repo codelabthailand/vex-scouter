@@ -37,7 +37,7 @@ export function ProgramTabs({
 }) {
   const lg = size === "lg";
   return (
-    <div className={cn("rounded-lg border border-border bg-card p-1", lg ? "grid grid-cols-2 gap-1" : "inline-flex")}>
+    <div className={cn("app-card p-1", lg ? "grid grid-cols-2 gap-1" : "inline-flex")}>
       {SCHOOL_PROGRAMS.map((p) => {
         const on = p.program === value;
         return (

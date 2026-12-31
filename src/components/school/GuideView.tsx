@@ -9,7 +9,7 @@ export function GuideView() {
   const { t, lang } = useMonitorText();
   return (
     <div className="space-y-6">
-      <AppHeader back="/monitor" title={t.guideTitle} />
+      <AppHeader back="/" title={t.guideTitle} />
       {GUIDE[lang].map((s) => (
         <section key={s.title} className="space-y-3">
           <h2 className="text-sm font-semibold text-muted-foreground">{s.title}</h2>

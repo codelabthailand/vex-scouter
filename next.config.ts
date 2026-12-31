@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/school", destination: "/monitor", permanent: true },
       { source: "/school/:path*", destination: "/monitor/:path*", permanent: true },
+      // Favorites became the home screen, first-run setup became the team picker (1 Jan 2027).
+      { source: "/watching", destination: "/", permanent: true },
+      { source: "/welcome", destination: "/teams", permanent: true },
     ];
   },
 };

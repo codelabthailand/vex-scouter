@@ -24,6 +24,7 @@ export function PullToRefresh({
   const [pull, setPull] = useState(0);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [fresh, setFresh] = useState(false); // just refreshed → content fades in
   const start = useRef<{ y: number; x: number } | null>(null);
   const pullRef = useRef(0);
   const busyRef = useRef(false);
@@ -63,12 +64,14 @@ export function PullToRefresh({
       if (pullRef.current >= THRESHOLD) {
         busyRef.current = true;
         setBusy(true);
+        setFresh(false);
         setPull(THRESHOLD);
         try {
           await refreshRef.current();
         } finally {
           busyRef.current = false;
           setBusy(false);
+          setFresh(true);
           pullRef.current = 0;
           setPull(0);
         }
@@ -117,7 +120,7 @@ export function PullToRefresh({
         </span>
       </div>
       <div
-        className={cn(!dragging && "transition-transform duration-200")}
+        className={cn(!dragging && "transition-transform duration-200", busy ? "ptr-busy" : fresh && "ptr-done")}
         style={{ transform: pull ? `translateY(${pull}px)` : undefined }}
       >
         {children}

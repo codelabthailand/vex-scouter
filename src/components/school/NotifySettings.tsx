@@ -84,7 +84,7 @@ export function NotifySettings() {
           ["next", t.notifyNext],
         ] as const
       ).map(([k, label]) => (
-        <label key={k} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-sm">
+        <label key={k} className="flex cursor-pointer items-center justify-between gap-3 app-card px-3 py-2.5 text-sm">
           <span>{label}</span>
           <Switch checked={settings.notify[k]} onChange={(v) => setPref(k, v)} />
         </label>

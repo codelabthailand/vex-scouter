@@ -5,6 +5,10 @@ import { useFavorites } from "@/lib/favorites";
 import { useMonitorSettings } from "@/lib/monitor-settings";
 import { useMonitorText } from "@/lib/i18n/monitor";
 import { registerSW, syncPush } from "@/lib/push/client";
+import { usePathname } from "next/navigation";
+import { fillTeamNames } from "@/lib/watchlist";
+import { loadCodelabTeams } from "@/lib/codelab-teams";
+import { manifestHref, teamLinkQuery, withoutTeamLink } from "@/lib/team-link";
 
 /**
  * Mounted once (root layout): registers the service worker (PWA + push) and
@@ -19,7 +23,27 @@ export function AppBoot() {
 
   useEffect(() => {
     void registerSW();
+    // The teams in the address are in the list now (lib/watchlist) → clean address.
+    const clean = withoutTeamLink(new URL(window.location.href));
+    if (clean !== window.location.pathname + window.location.search + window.location.hash)
+      window.history.replaceState(window.history.state, "", clean);
   }, []);
+
+  // "Add to home screen" takes the followed teams along (lib/team-link).
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!mounted) return;
+    document.querySelector('link[rel="manifest"]')?.setAttribute("href", manifestHref(teamLinkQuery(items)));
+  }, [items, mounted, pathname]);
+
+  // Teams from a link have no name yet.
+  const nameless = items.some((it) => !it.teamName);
+  useEffect(() => {
+    if (!nameless) return;
+    loadCodelabTeams()
+      .then((teams) => fillTeamNames(teams.map((x) => ({ teamId: x.id, teamNumber: x.number, teamName: x.teamName, program: x.program }))))
+      .catch(() => {});
+  }, [nameless]);
 
   useEffect(() => {
     if (!mounted) return;

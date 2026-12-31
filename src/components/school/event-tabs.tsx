@@ -202,6 +202,8 @@ function DivisionPicker({
 
 /* ───────────── Podium (Ranking / Skills, owner: hybrid like VEX Via) ───────────── */
 
+/** Whole class names: Tailwind does not see `podium-${place}`. */
+const PLACE_CARD = ["podium-1", "podium-2", "podium-3"];
 const PLACE_TONE = ["text-tier-gold", "text-tier-silver", "text-tier-bronze"] as const;
 
 /** Search by team number, team name or school (same fields as All teams). */
@@ -243,7 +245,7 @@ function PodiumCard({
       data-our-row={ours ? "" : undefined}
       className={cn(
         "rounded-lg border p-3",
-        ours ? "state-active" : place != null && place <= 3 ? `podium-${place}` : "border-border",
+        ours ? "state-active" : place != null && place <= 3 ? PLACE_CARD[place - 1] : "app-card border-transparent",
       )}
     >
       <div className="flex items-center gap-3">
@@ -780,7 +782,7 @@ export function AwardsView({
       <button
         type="button"
         onClick={onExcellence}
-        className="flex w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-left text-sm font-semibold"
+        className="flex w-full items-center gap-2 app-card px-3 py-2.5 text-left text-sm font-semibold"
       >
         <Medal className="h-4 w-4 shrink-0 text-primary" />
         <span className="min-w-0 flex-1">{t.exOpen}</span>

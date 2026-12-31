@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTabMemory } from "@/lib/tab-memory";
-import { MoreHorizontal } from "lucide-react";
+import { ChevronRight, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   APP_NAME,
@@ -13,16 +13,10 @@ import {
   PRIMARY_NAV,
   TOOLS_NAV,
   isAnyActive,
-  isNavItemActive,
   type NavItem,
 } from "@/lib/nav";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useMonitorText } from "@/lib/i18n/monitor";
 
 const MAX_WIDTHS = {
   // Phone-app frame (coach monitor): stays phone-width on desktop too.
@@ -143,142 +137,93 @@ function useFixedReanchor() {
 function BottomTabBar() {
   useFixedReanchor();
   const pathname = usePathname();
+  const { t } = useMonitorText();
   // Each tab remembers its last screen; tapping the active tab → its root.
   const tabs = useTabMemory(PRIMARY_NAV, pathname, TOOLS_NAV);
+  const [more, setMore] = useState(false);
   return (
-    <nav
-      aria-label="Primary"
-      className={cn(
-        "fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 backdrop-blur",
-        "pb-[env(safe-area-inset-bottom)]",
-      )}
-    >
-      <div className="mx-auto flex w-full max-w-2xl items-stretch justify-around gap-1 px-2 py-1.5">
-        {PRIMARY_NAV.map((item) => {
-          const overrideHref = tabs.hrefFor(item);
-          return (
-            <TabLink
-              key={item.href}
-              item={item}
-              pathname={pathname}
-              overrideHref={overrideHref}
-              active={tabs.isActive(item)}
-              onSelect={() => tabs.select(item)}
-            />
-          );
-        })}
-        <MoreTab pathname={pathname} />
+    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_var(--border)]">
+      <div className="mx-auto flex h-[var(--tabbar-h)] w-full max-w-lg items-stretch px-2">
+        {PRIMARY_NAV.map((item) => (
+          <TabLink
+            key={item.href}
+            item={item}
+            label={t[item.label]}
+            href={tabs.hrefFor(item)}
+            active={!more && tabs.isActive(item)}
+            onSelect={() => tabs.select(item)}
+          />
+        ))}
+        <button
+          type="button"
+          onClick={() => setMore(true)}
+          aria-haspopup="dialog"
+          data-active={more || isAnyActive(TOOLS_NAV, pathname)}
+          className="app-tab"
+        >
+          <span className="app-tab-icon">
+            <LayoutGrid className="h-5 w-5" />
+          </span>
+          <span className="app-tab-label">{t.navMore}</span>
+        </button>
       </div>
+      <MoreSheet open={more} onOpenChange={setMore} />
     </nav>
   );
 }
 
 function TabLink({
   item,
-  pathname,
-  overrideHref,
-  active: activeProp,
+  label,
+  href,
+  active,
   onSelect,
 }: {
   item: NavItem;
-  pathname: string;
-  overrideHref?: string;
-  active?: boolean;
-  onSelect?: () => void;
+  label: string;
+  href: string;
+  active: boolean;
+  onSelect: () => void;
 }) {
-  const active = activeProp ?? isNavItemActive(item, pathname);
   const Icon = item.icon;
   return (
-    <Link
-      href={overrideHref ?? item.href}
-      onClick={onSelect}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "group relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 transition-colors",
-        active
-          ? "text-brand-orange"
-          : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      <Icon
-        className={cn(
-          "h-5 w-5 shrink-0 transition-transform",
-          active && "scale-110",
-        )}
-      />
-      <span
-        className={cn(
-          "text-[10px] font-medium leading-none",
-          active && "font-semibold",
-        )}
-      >
-        {item.label}
+    <Link href={href} onClick={onSelect} aria-current={active ? "page" : undefined} data-active={active} className="app-tab">
+      <span className="app-tab-icon">
+        <Icon className="h-5 w-5" />
       </span>
-      {active && (
-        <span className="absolute -top-1.5 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-full bg-brand-orange" />
-      )}
+      <span className="app-tab-label">{label}</span>
     </Link>
   );
 }
 
-function MoreTab({ pathname }: { pathname: string }) {
-  const active = isAnyActive(TOOLS_NAV, pathname);
+/** Last tab: slides up over the current screen, one row + one line each. */
+function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const { t } = useMonitorText();
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label="More menu"
-        className={cn(
-          "group relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 outline-none transition-colors",
-          "focus-visible:ring-2 focus-visible:ring-primary/40",
-          active
-            ? "text-brand-orange"
-            : "text-muted-foreground hover:text-foreground",
-        )}
-      >
-        <MoreHorizontal
-          className={cn(
-            "h-5 w-5 shrink-0 transition-transform",
-            active && "scale-110",
-          )}
-        />
-        <span
-          className={cn(
-            "text-[10px] font-medium leading-none",
-            active && "font-semibold",
-          )}
-        >
-          More
-        </span>
-        {active && (
-          <span className="absolute -top-1.5 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-full bg-brand-orange" />
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        side="top"
-        align="end"
-        sideOffset={12}
-        className="mb-2 min-w-56"
-      >
-        <DropdownMenuLabel>More tools</DropdownMenuLabel>
-        {TOOLS_NAV.map((item) => {
-          const Icon = item.icon;
-          const isActive = isNavItemActive(item, pathname);
-          return (
-            <DropdownMenuItem key={item.href} active={isActive} asChild>
-              <Link href={item.href}>
-                <Icon
-                  className={cn(
-                    "h-4 w-4 shrink-0",
-                    isActive ? "text-brand-orange" : "text-primary",
-                  )}
-                />
-                <span>{item.label}</span>
-              </Link>
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
+        <DialogTitle className="pr-10">{t.navMore}</DialogTitle>
+        <ul className="divide-y divide-border">
+          {TOOLS_NAV.map((item) => {
+            const Icon = item.icon;
+            return (
+              <li key={item.href}>
+                <Link href={item.href} onClick={() => onOpenChange(false)} className="flex items-center gap-3 py-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-muted text-primary">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold">{t[item.label]}</span>
+                    {item.hint && <span className="block text-sm text-muted-foreground">{t[item.hint]}</span>}
+                  </span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </DialogContent>
+    </Dialog>
   );
 }
 

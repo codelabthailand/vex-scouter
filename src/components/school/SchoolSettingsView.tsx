@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
-import { BookOpen, ChevronRight, Moon, Sun } from "lucide-react";
+import { BookOpen, ChevronRight, Moon, Sun, Users } from "lucide-react";
 import { Flag } from "@/components/Flag";
 import { cn } from "@/lib/utils";
 import { useMonitorSettings } from "@/lib/monitor-settings";
 import { useMonitorText, type Lang } from "@/lib/i18n/monitor";
-import { TeamPicker } from "./TeamPicker";
+import { useFavorites } from "@/lib/favorites";
 import { NotifySettings } from "./NotifySettings";
 
 /**
@@ -18,13 +18,17 @@ import { NotifySettings } from "./NotifySettings";
 export function SchoolSettingsView() {
   const { t, lang, setLang } = useMonitorText();
   const { settings, update } = useMonitorSettings();
+  const { items } = useFavorites();
   return (
     <div className="space-y-5">
-      <AppHeader back="/monitor" title={t.settings} />
+      <AppHeader back="/" title={t.settings} />
 
-      <Section title={t.welcomeTeams} hint={t.welcomeTeamsHint}>
-        <TeamPicker />
-      </Section>
+      <Link href="/teams" className="app-card flex items-center gap-3 px-4 py-3.5 text-base font-semibold">
+        <Users className="h-5 w-5 text-primary" />
+        <span className="flex-1">{t.followed(items.length)}</span>
+        <span className="text-sm text-primary">{t.editTeams}</span>
+        <ChevronRight className="h-5 w-5 text-muted-foreground" />
+      </Link>
 
       <Section title={t.notifications}>
         <NotifySettings />
@@ -65,7 +69,7 @@ export function SchoolSettingsView() {
 
       <Link
         href="/guide"
-        className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-3 text-sm font-semibold"
+        className="flex items-center gap-2 app-card px-3 py-3 text-sm font-semibold"
       >
         <BookOpen className="h-4 w-4 text-primary" />
         <span className="flex-1">{t.guideLink}</span>
@@ -98,7 +102,7 @@ function Segmented<V extends string>({
   options: [V, React.ReactNode][];
 }) {
   return (
-    <div className="grid auto-cols-fr grid-flow-col rounded-lg border border-border bg-card p-1">
+    <div className="grid auto-cols-fr grid-flow-col app-card p-1">
       {options.map(([v, label]) => (
         <button
           key={v}

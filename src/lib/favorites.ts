@@ -13,14 +13,14 @@ import { favKey, prefetchFavStats, readFavStats, type FavEntry } from "@/lib/fav
  * mismatch) and every favorite's events merged per event (Monitor home).
  */
 export function useFavorites() {
-  const { items: stored, has, toggle, remove } = useWatchlist();
+  const { items: stored, has, toggle, remove, addMany, removeMany } = useWatchlist();
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     const id = requestAnimationFrame(() => setMounted(true));
     return () => cancelAnimationFrame(id);
   }, []);
   const items = useMemo(() => (mounted ? stored : []), [mounted, stored]);
-  return { items, mounted, has: (n: string, p: string) => mounted && has(n, p), toggle, remove };
+  return { items, mounted, has: (n: string, p: string) => mounted && has(n, p), toggle, remove, addMany, removeMany };
 }
 
 /** Events of all favorites, one row per event with every favorite in it. */

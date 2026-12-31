@@ -59,7 +59,7 @@ export function ProfileResult({ data }: { data: ProfileData }) {
   return (
     <div className="space-y-5">
       {/* Team header */}
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
+      <div className="app-card p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="font-mono text-2xl font-bold text-primary">
             {team.number}
@@ -153,7 +153,7 @@ function EventCard({ summary }: { summary: EventSummary }) {
   const start = event.start ? new Date(event.start) : null;
 
   return (
-    <li className="rounded-lg border border-border bg-card p-3 sm:p-4 space-y-2">
+    <li className="app-card p-3 sm:p-4 space-y-2">
       <div>
         <div className="text-sm font-medium text-foreground">{event.name}</div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground mt-1">

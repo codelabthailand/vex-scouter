@@ -35,7 +35,7 @@ export function SchoolEventsView() {
   // First run → setup screen (teams + notifications).
   useEffect(() => {
     if (ready && mounted && !settings.onboarded && !items.length)
-      router.replace("/welcome");
+      router.replace("/teams");
   }, [ready, mounted, settings.onboarded, items.length, router]);
   const [program, setProgram] = useState<ProgramCode>("VIQRC");
 
@@ -77,7 +77,7 @@ export function SchoolEventsView() {
           title={t.monitorTitle}
           action={
             <Link
-              href="/settings"
+              href="/teams"
               aria-label={t.editTeams}
               className="inline-flex h-10 items-center gap-1 rounded-full px-3 text-sm font-semibold text-primary hover:bg-muted"
             >
@@ -92,7 +92,7 @@ export function SchoolEventsView() {
             title={t.noFavorites}
             action={
               <Link
-                href="/settings"
+                href="/teams"
                 className="text-sm font-semibold text-primary hover:underline"
               >
                 {t.pickTeams} →
@@ -194,8 +194,11 @@ export function EventRow({
   item,
   mine = false,
   href,
+  hideTeams = false,
   t,
 }: {
+  /** One-team screens: the chips would repeat that team on every row. */
+  hideTeams?: boolean;
   item: SchoolEventItem;
   mine?: boolean;
   href?: string;
@@ -210,10 +213,10 @@ export function EventRow({
           (mine ? `/monitor/${event.id}?mine=1` : `/monitor/${event.id}`)
         }
         className={cn(
-          "block space-y-1.5 rounded-lg border px-3 py-2.5 transition-colors",
-          timing === "live" && "state-active border-2",
-          timing === "upcoming" && "border-border bg-card hover:bg-muted/40",
-          timing === "past" && "state-past",
+          "block space-y-1.5 px-3.5 py-3 transition-colors",
+          timing === "live" && "state-active rounded-lg border-2",
+          timing === "upcoming" && "app-card",
+          timing === "past" && "state-past rounded-lg border",
         )}
       >
         <div className="flex items-center gap-2">
@@ -246,7 +249,7 @@ export function EventRow({
           <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
         </div>
         {/* Full card width (not beside the chevron) so two chips fit one line. */}
-        <div className="flex flex-wrap gap-1">
+        {!hideTeams && <div className="flex flex-wrap gap-1">
           {teams.map((x) => (
             <TeamChip
               key={x.id}
@@ -255,7 +258,7 @@ export function EventRow({
               className="gap-1 px-1.5"
             />
           ))}
-        </div>
+        </div>}
       </Link>
     </li>
   );

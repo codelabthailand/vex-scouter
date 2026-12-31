@@ -28,7 +28,7 @@ import { ChevronDown, ChevronRight, Clock, LayoutGrid } from "lucide-react";
 import { teamScreenHref } from "@/components/TeamStats";
 import { cn } from "@/lib/utils";
 import { EventStats, MatchList, MatchScope, NextFacts, PlayedRow, PredictLine, Teams } from "./match-parts";
-import { buildPredictModels } from "@/lib/predict";
+import { eventCacheKey, useEventScope } from "./event-scope";
 
 const REFRESH_MS = 30_000;
 
@@ -73,7 +73,7 @@ export function SchoolEventView({
     window.history.replaceState(window.history.state, "", u.pathname + u.search);
   }, [tab, view]);
   const { t } = useMonitorText();
-  const cacheKey = `vex-scout:school-event:${eventId}:${track.join(",")}`;
+  const cacheKey = eventCacheKey(eventId, track);
   const [data, setData] = useState<SchoolEventDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setLoading] = useState(false);
@@ -145,17 +145,7 @@ export function SchoolEventView({
   const single = team && teams.length === 1 ? teams[0] : null;
   const ourIds = useMemo(() => new Set((data?.teams ?? []).map((x) => x.team.id)), [data]);
   // Win chance on upcoming matches (lib/predict), from every match of the event.
-  const predictModels = useMemo(
-    () =>
-      data
-        ? buildPredictModels(
-            data.allMatches ?? [],
-            data.program === "VIQRC",
-            Object.fromEntries(data.rankings.map((r) => [String(r.teamId), r.avgPoints])),
-          )
-        : null,
-    [data],
-  );
+  const scope = useEventScope(data);
 
   return (
     <PullToRefresh onRefresh={() => load(true)}>
@@ -188,16 +178,7 @@ export function SchoolEventView({
       {!data && !error && <LoadingState size="md" label={t.loadingEvent} />}
 
       {data && (
-        <MatchScope.Provider
-          value={{
-            program: data.program,
-            seasonId: data.seasonId,
-            eventId: data.event.id,
-            eventName: data.event.name,
-            names: data.teamNames,
-            predict: predictModels,
-          }}
-        >
+        <MatchScope.Provider value={scope}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <ProgramLogo program={data.program} className="h-6" />
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
@@ -292,12 +273,16 @@ export function SchoolEventView({
   );
 }
 
-function TeamCard({
+/** One team at a live event: rank, next match, last result. Event screen and home. */
+export function TeamCard({
   x,
   data,
   now,
   t,
+  back,
 }: {
+  /** Where the team screen goes back to (default: this event). */
+  back?: string;
   x: TeamAtEvent;
   data: SchoolEventDetail;
   now: number;
@@ -316,10 +301,10 @@ function TeamCard({
   };
 
   return (
-    <article className="accent-card flex flex-col overflow-hidden rounded-lg border bg-card">
+    <article className="accent-card flex flex-col overflow-hidden">
       {/* Whole header = one tap target → the team screen. */}
       <Link
-        href={teamScreenHref({ number: team.number, program: team.program, seasonId: data.seasonId, eventId: data.event.id })}
+        href={teamScreenHref({ number: team.number, program: team.program, seasonId: data.seasonId, eventId: data.event.id }, back)}
         className="accent-head flex items-center gap-2 px-3 py-2 transition-[filter] hover:brightness-110"
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -391,7 +376,7 @@ function ViewToggle({ value, onChange, t }: { value: OurView; onChange: (v: OurV
     ["time", Clock, t.viewTime],
   ];
   return (
-    <div className="ml-auto flex shrink-0 gap-0.5 rounded-lg border border-border bg-card p-0.5">
+    <div className="ml-auto flex shrink-0 gap-0.5 app-card p-0.5">
       {opts.map(([k, Icon, label]) => (
         <button
           key={k}
@@ -447,7 +432,7 @@ function EventTabs({
       on ? "bg-primary text-primary-foreground" : "text-muted-foreground",
     );
   return (
-    <div className="grid grid-cols-[repeat(3,minmax(0,1fr))_auto] gap-1 rounded-lg border border-border bg-card p-1">
+    <div className="grid grid-cols-[repeat(3,minmax(0,1fr))_auto] gap-1 app-card p-1">
       {main.map(([k, label]) => (
         <button key={k} type="button" onClick={() => onChange(k)} aria-pressed={value === k} className={tabClass(value === k)}>
           <span className="truncate">{label}</span>

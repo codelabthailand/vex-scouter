@@ -28,12 +28,14 @@ export const metadata: Metadata = {
     shortcut: "/logo.svg",
     apple: "/icons/apple-touch-icon.png",
   },
+  manifest: "/manifest.webmanifest",
   // PWA: installable, full-screen on iOS home screen.
   appleWebApp: { capable: true, title: "VEX Hub", statusBarStyle: "black-translucent" },
 };
 
 export const viewport = {
-  themeColor: "#0a0a0a",
+  themeColor: "#d73428", // the red header
+  viewportFit: "cover" as const,
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -47,7 +49,7 @@ export default function RootLayout({
   return (
     <html
       lang="th"
-      className={`dark ${plexThai.variable} ${jetbrains.variable} h-full antialiased`}
+      className={`${plexThai.variable} ${jetbrains.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

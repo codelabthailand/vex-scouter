@@ -113,7 +113,7 @@ export function EventAwardsCard({
 }) {
   const start = event.start ? new Date(event.start) : null;
   return (
-    <li className="overflow-hidden rounded-lg border border-border bg-card">
+    <li className="overflow-hidden app-card">
       <header className="border-b border-border/60 bg-muted/30 px-3 py-2">
         <div className="text-sm font-semibold text-foreground line-clamp-2">
           {event.name}

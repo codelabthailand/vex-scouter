@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { readTeamLink } from "@/lib/team-link";
 
 export type WatchedTeam = {
   teamId: number | null;
@@ -45,6 +46,47 @@ function makeKey(teamNumber: string, program: string): string {
   return `${program.toUpperCase()}::${teamNumber.toUpperCase()}`;
 }
 
+function merge(cur: WatchedTeam[], teams: WatchInput[]): WatchedTeam[] {
+  const next = [...cur];
+  for (const t of teams) {
+    const k = makeKey(t.teamNumber, t.program);
+    if (next.some((e) => makeKey(e.teamNumber, e.program) === k)) continue;
+    next.push({
+      teamId: t.teamId ?? null,
+      teamNumber: t.teamNumber.toUpperCase(),
+      teamName: t.teamName ?? null,
+      program: t.program.toUpperCase(),
+      addedAt: Date.now(),
+    });
+  }
+  return next;
+}
+
+/** Names for teams that came in by number only (team links). */
+export function fillTeamNames(known: WatchInput[]): void {
+  const byKey = new Map(known.map((t) => [makeKey(t.teamNumber, t.program), t]));
+  const cur = read();
+  let changed = false;
+  const next = cur.map((e) => {
+    const k = e.teamName ? undefined : byKey.get(makeKey(e.teamNumber, e.program));
+    if (!k?.teamName) return e;
+    changed = true;
+    return { ...e, teamName: k.teamName, teamId: e.teamId ?? k.teamId };
+  });
+  if (changed) write(next);
+}
+
+// Teams carried by the address go in as this file loads: before the first
+// screen reads the list, so the first-run picker never flashes.
+if (typeof window !== "undefined") {
+  const { teams, startOnly } = readTeamLink(new URLSearchParams(window.location.search));
+  const cur = read();
+  if (teams.length && !(startOnly && cur.length)) {
+    const next = merge(cur, teams.map((t) => ({ ...t, teamId: null })));
+    if (next.length !== cur.length) write(next);
+  }
+}
+
 // Subscribe a component to the current watchlist. Updates when this tab or
 // another tab mutates localStorage.
 export type WatchInput = {
@@ -59,6 +101,8 @@ export function useWatchlist(): {
   has: (teamNumber: string, program: string) => boolean;
   toggle: (team: WatchInput) => void;
   remove: (teamNumber: string, program: string) => void;
+  addMany: (teams: WatchInput[]) => void;
+  removeMany: (teams: { teamNumber: string; program: string }[]) => void;
 } {
   const [items, setItems] = useState<WatchedTeam[]>(() => read());
 
@@ -107,5 +151,18 @@ export function useWatchlist(): {
     setItems(next);
   }, []);
 
-  return { items, has, toggle, remove };
+  const addMany = useCallback((teams: WatchInput[]) => {
+    const next = merge(read(), teams);
+    write(next);
+    setItems(next);
+  }, []);
+
+  const removeMany = useCallback((teams: { teamNumber: string; program: string }[]) => {
+    const gone = new Set(teams.map((t) => makeKey(t.teamNumber, t.program)));
+    const next = read().filter((e) => !gone.has(makeKey(e.teamNumber, e.program)));
+    write(next);
+    setItems(next);
+  }, []);
+
+  return { items, has, toggle, remove, addMany, removeMany };
 }

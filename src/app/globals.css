@@ -43,15 +43,21 @@
      element uses the central Thai font, never a system fallback. */
   --font-mono: var(--font-jetbrains), var(--font-plex-thai), ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  /* Cards/buttons soft and round like the CodeLab parent app; chips stay tighter. */
+  --radius-xl: var(--radius);
   --radius-lg: var(--radius);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: 0.625rem;
+  --radius-sm: 0.5rem;
 }
 
 :root {
-  --radius: 0.625rem;
+  --radius: 1.125rem;
 
-  --background: oklch(1 0 0);
+  /* Warm ground + white cards = the CodeLab parent app (light is the default). */
+  --background: hsl(24 23% 95%);
+  --brand: hsl(4 69% 50%); /* header bar, both themes */
+  --card-shadow: 0 1px 2px rgb(28 25 23 / 0.04), 0 4px 14px rgb(28 25 23 / 0.05);
+  --tabbar-h: 3.75rem;
   --foreground: oklch(0.145 0 0);
 
   --card: oklch(1 0 0);
@@ -60,19 +66,19 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
 
-  /* red-600 — CodeLab brand */
-  --primary: oklch(0.577 0.245 27.325);
+  /* CodeLab brand red */
+  --primary: hsl(4 69% 50%);
   --primary-foreground: oklch(0.985 0 0);
 
   /* orange-500 accent — complements the red for headers, active nav, etc. */
   --brand-orange: oklch(0.72 0.18 50);
   --brand-orange-soft: oklch(0.72 0.18 50 / 0.12);
 
-  --secondary: oklch(0.97 0 0);
+  --secondary: hsl(24 14% 88%);
   --secondary-foreground: oklch(0.205 0 0);
 
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted: hsl(24 16% 92%);
+  --muted-foreground: oklch(0.49 0.01 50);
 
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
@@ -80,8 +86,8 @@
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
 
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  --border: hsl(20 16% 89%);
+  --input: hsl(20 14% 85%);
   --ring: oklch(0.577 0.245 27.325 / 0.3);
   /* Program colours: VEX IQ blue (logo #0075c9) — V5 uses the brand red primary. */
   --program-iq: oklch(0.55 0.16 250);
@@ -101,6 +107,8 @@
 }
 
 .dark {
+  --brand: hsl(4 62% 40%);
+  --card-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.08);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
 
@@ -160,8 +168,9 @@
     background-color: var(--background);
     color: var(--foreground);
     /* Guard against any single wide element causing the whole page to scroll
-       sideways on mobile; wide content should scroll inside its own container. */
-    overflow-x: hidden;
+       sideways on mobile; wide content should scroll inside its own container.
+       clip, not hidden: hidden makes <body> a scroll box and sticky bars stop sticking. */
+    overflow-x: clip;
   }
   body {
     font-family: var(--font-sans);
@@ -178,29 +187,141 @@
 /* Coach monitor — shared classes (TeamChip / monitor cards).
    Tailwind v4: custom classes are @utility (an @layer components block is dropped). */
 
+/* THE card: every block on a screen (settings rows, lists, team cards). */
+@utility app-card {
+  background-color: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+}
+
+/* Red top bar. Everything inside reads on red: "primary" and text turn white. */
+@utility app-head {
+  background-color: var(--brand);
+  color: white;
+  padding-top: env(safe-area-inset-top, 0px);
+  --primary: white;
+  --primary-foreground: var(--brand);
+  --foreground: white;
+  --muted-foreground: rgb(255 255 255 / 0.85);
+  --muted: rgb(255 255 255 / 0.18);
+}
+/* White CodeLab mark straight on the red (no plate behind it — owner rule). */
+@utility brand-white {
+  filter: brightness(0) invert(1);
+}
+
+/* Bottom tabs, same look as the CodeLab apps: pill behind the active icon. */
+@utility app-tab {
+  @apply flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-muted-foreground outline-none;
+  &[data-active="true"] {
+    color: var(--primary);
+    font-weight: 600;
+  }
+  &[data-active="true"] .app-tab-icon {
+    background-color: color-mix(in oklab, var(--primary) 11%, transparent);
+  }
+}
+@utility app-tab-icon {
+  @apply inline-flex h-7 w-14 items-center justify-center rounded-full transition-colors;
+}
+@utility app-tab-label {
+  @apply max-w-full truncate text-xs leading-tight;
+}
+
+/* Main action at the bottom of a screen, above the tabs. */
+@utility app-foot {
+  @apply sticky z-20 -mx-4 bg-background px-4 pb-3 pt-2;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+}
+
+/* Team to pick: number, name, level. aria-pressed = followed. */
+@utility team-pick {
+  @apply app-card relative flex min-h-20 min-w-0 flex-col items-start gap-0.5 px-3.5 py-2.5 text-left outline-2 outline-transparent;
+  &[aria-pressed="true"] {
+    outline-color: var(--primary);
+    background-color: color-mix(in oklab, var(--primary) 9%, var(--card));
+  }
+}
+
+/* Bottom sheet on phones, centred dialog from sm up. */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@utility sheet-panel {
+  animation: sheet-up 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  &[data-state="closed"] {
+    animation: sheet-down 180ms ease-in forwards;
+  }
+  @media (min-width: 40rem) {
+    padding-bottom: 1.5rem;
+    animation-name: fade-in;
+    &[data-state="closed"] {
+      animation-name: fade-out;
+    }
+  }
+}
+@utility sheet-shade {
+  background-color: rgb(0 0 0 / 0.45);
+  animation: fade-in 200ms ease-out;
+  &[data-state="closed"] {
+    animation: fade-out 180ms ease-in forwards;
+  }
+}
+
+/* Living refresh: the page breathes while new data loads, fades in when done. */
+@keyframes ptr-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@utility ptr-busy {
+  animation: ptr-pulse 1.1s ease-in-out infinite;
+}
+@utility ptr-done {
+  animation: fade-in 320ms ease-out;
+}
+
 /* Event rank "#12" inside a team chip. */
 @utility rank-badge {
-  @apply shrink-0 rounded bg-black/25 px-1 font-mono text-[11px] font-semibold leading-tight;
+  @apply shrink-0 rounded bg-current/15 px-1 font-mono text-[11px] font-semibold leading-tight;
 }
 
 /* Header-size rank badge (team card / team screen titles — owner: one step up). */
 @utility rank-badge-lg {
-  @apply shrink-0 rounded bg-black/25 px-1.5 py-0.5 font-mono text-sm font-semibold leading-tight;
+  @apply shrink-0 rounded bg-current/15 px-1.5 py-0.5 font-mono text-sm font-semibold leading-tight;
 }
 
 /* Top-3 cards of Ranking / Skills (VEX Via style): whole card tinted in the
    medal colour — even outline, never a side rail (owner rule). */
 @utility podium-1 {
   border-color: color-mix(in oklab, var(--color-tier-gold) 60%, transparent);
-  background-color: color-mix(in oklab, var(--color-tier-gold) 10%, transparent);
+  background-color: color-mix(in oklab, var(--color-tier-gold) 10%, var(--card));
 }
 @utility podium-2 {
   border-color: color-mix(in oklab, var(--color-tier-silver) 60%, transparent);
-  background-color: color-mix(in oklab, var(--color-tier-silver) 10%, transparent);
+  background-color: color-mix(in oklab, var(--color-tier-silver) 10%, var(--card));
 }
 @utility podium-3 {
   border-color: color-mix(in oklab, var(--color-tier-bronze) 60%, transparent);
-  background-color: color-mix(in oklab, var(--color-tier-bronze) 10%, transparent);
+  background-color: color-mix(in oklab, var(--color-tier-bronze) 10%, var(--card));
 }
 /* Big place number and big value inside a podium card. */
 @utility podium-place {
@@ -215,7 +336,7 @@
 /* Something happening now: next match, live event. */
 @utility state-active {
   /* From --primary at the element, so an IQ subtree turns blue. */
-  background-color: color-mix(in oklab, var(--primary) 16%, transparent);
+  background-color: color-mix(in oklab, var(--primary) 11%, var(--card));
   border-color: var(--primary);
 }
 
@@ -235,11 +356,11 @@
 
 /* Team card in the monitor: one look for every team (owner: no per-team colours). */
 @utility accent-card {
-  border-color: color-mix(in oklab, var(--primary) 35%, transparent);
+  @apply app-card;
 }
 @utility accent-head {
   /* Whole header tinted — no single-side border (owner rule). */
-  background-color: color-mix(in oklab, var(--primary) 18%, var(--card));
+  background-color: color-mix(in oklab, var(--primary) 12%, var(--card));
 }
 
 /* Program theme: everything "primary" inside an IQ screen is IQ blue. */

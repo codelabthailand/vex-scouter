@@ -132,7 +132,7 @@ export function AgeCheckView() {
     <div className="space-y-5">
       <SeasonBadge seasonName={season.seasonName} worldsYear={season.worldsYear} />
 
-      <section className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-6">
+      <section className="app-card p-4 shadow-sm sm:p-6">
         <label
           htmlFor="ac-birthdate"
           className="mb-2 block text-sm font-semibold text-foreground"
@@ -296,7 +296,7 @@ function LevelCard({
 
 function InfoBox() {
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+    <section className="app-card p-4 shadow-sm sm:p-5">
       <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
         <Info className="h-4 w-4 text-primary" />
         Official age criteria

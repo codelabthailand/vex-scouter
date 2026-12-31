@@ -198,7 +198,7 @@ export function TeamStatsBody({
   return (
     <div className="min-w-0 space-y-3">
       {eKey && (
-        <div className="grid grid-cols-2 rounded-lg border border-border bg-card p-1">
+        <div className="grid grid-cols-2 app-card p-1">
           {(
             [
               ["event", t.thisEvent],
