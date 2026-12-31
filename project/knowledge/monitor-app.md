@@ -21,6 +21,7 @@
 - RobotEvents v2 (rate limit ~85/min). Central age policy `DATA_AGE` in `src/lib/school-match.ts` (live 30s / upcoming 1h / past 1d); server memo in `src/lib/school-monitor.ts` with MIN_FRESH 15s and serve-stale on failure; `lastMatches`/`lastNames` fallbacks when a fresh fetch returns empty.
 - `queueFor()` = the one queue/ETA rule: ahead counted from the last started match; division delay applied only on the same day (else tomorrow's match showed today's delay).
 - Favorites = the single followed-teams list for the whole app (`src/lib/favorites.ts`); device caches `fav-events`/`fav-live` in localStorage.
+- **Excellence tab** (`?tab=excellence`, 1 Jan 2027): `excellenceContenders()` in `src/lib/excellence.ts` checks EVERY team that has played (pass 3 / one short / ours), `components/school/ExcellenceView.tsx` draws it; no extra request, it moves with the event data (30 s live, opening the tab forces fresh). Checked against 7 real winners of 6 finished 2026-27 events: all were in the pass list. Judged parts are not in the data, so never call it a prediction.
 
 ## Push
 - web-push + VAPID; subscriptions in the CodeLab Supabase project: `public.vexhub_push_subscriptions` + `vexhub_push_sent` (dedupe via `claimSend`), service key only (migration in codelab-school-supa `supabase/migrations/20261218_vexhub_push.sql`).

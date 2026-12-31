@@ -68,8 +68,8 @@ const th: GuideSection[] = [
       {
         id: "excellence",
         term: "ต้องติด 40% แรก ครบทั้ง 3 ข้อ",
-        body: "ข้อ 1) อันดับรอบคัดเลือก (alliance match) ข้อ 2) อันดับ Skills รวม (Driver + Programming) ข้อ 3) อันดับ Coding (Programming อย่างเดียว) และต้องได้มากกว่า 0 คะแนน — ใช้อันดับสุดท้ายตอนจบรอบคัดเลือกและ Skills (รอบน็อกเอาต์ไม่นับ) เช่น 25 ทีม × 40% = ต้องอยู่ใน 10 อันดับแรก (แอปปัดเศษขึ้น เพราะเกณฑ์ไม่ได้ระบุวิธีปัด)",
-        use: "ดูได้ที่แท็บรางวัล → ลุ้น Excellence ว่าทีมเราผ่านข้อไหนแล้ว และ Skills ขาดอีกกี่คะแนน",
+        body: "ข้อ 1) อันดับรอบคัดเลือก (alliance match) ข้อ 2) อันดับ Skills รวม (Driver + Programming) ข้อ 3) อันดับ Coding (Programming อย่างเดียว) และต้องได้มากกว่า 0 คะแนน — ใช้อันดับสุดท้ายตอนจบรอบคัดเลือกและ Skills (รอบน็อกเอาต์ไม่นับ) เช่น 25 ทีม × 40% = ต้องอยู่ใน 10 อันดับแรก (มีเศษปัดขึ้น)",
+        use: "เปิดงานใน Monitor → เพิ่มเติม → Excellence เห็นทุกทีมที่เข้าเกณฑ์ตอนนี้ ทีมที่ขาดข้อเดียว และทีมเราขาดอีกกี่คะแนน",
       },
       {
         id: "excellence-grade",
@@ -171,8 +171,8 @@ const en: GuideSection[] = [
       {
         id: "excellence",
         term: "Top 40% on all three",
-        body: "1) qualification (alliance match) rankings, 2) overall Robot Skills rankings (driver + programming), 3) coding rankings (programming only) with a score above 0. Final qualification and skills rankings count (eliminations don't), e.g. 25 teams × 40% = top 10 (the app rounds up; the criteria don't say how to round).",
-        use: "Open the Awards tab → Excellence watch to see which criteria our teams meet and how many skills points are missing.",
+        body: "1) qualification (alliance match) rankings, 2) overall Robot Skills rankings (driver + programming), 3) coding rankings (programming only) with a score above 0. Final qualification and skills rankings count (eliminations don't), e.g. 25 teams × 40% = top 10 (fractions round up).",
+        use: "Open an event in Monitor → More → Excellence: every team that is eligible now, teams one criterion short, and how many points our teams still need.",
       },
       {
         id: "excellence-grade",

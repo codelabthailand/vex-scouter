@@ -11,7 +11,8 @@ import type { SchoolEventDetail } from "@/lib/school";
  * Excellence Award Criteria Checklist v1.0 (VEX, 6 Aug 2026): % of the teams
  * at the event, or of the grade when there are two grade-specific Excellence
  * Awards; teams that never ran skills count as zero. No rounding rule is
- * given — we round UP. Notebook / interview / judged awards aren't in data.
+ * given there; the Judged Awards Appendix example (24 teams → 9.6 → 10) rounds
+ * UP, so we do too. Notebook / interview / judged awards aren't in data.
  */
 
 export const EXCELLENCE_SHARE = 0.4;
@@ -44,39 +45,90 @@ export function excellenceGroups(data: SchoolEventDetail): string[] | null {
   return ex.map((a) => a.title.split(/\s+-\s+/)[1]?.trim() ?? "").filter(Boolean);
 }
 
-export function excellenceRows(data: SchoolEventDetail, ourIds: Set<number>): ExcellenceRow[] {
+/** Gates of the given teams (our teams' cards). */
+export function excellenceRows(data: SchoolEventDetail, ids: Iterable<number>): ExcellenceRow[] {
   const roster = data.roster ?? [];
   const groups = excellenceGroups(data);
-  const gradeOf = new Map(roster.map((r) => [r.teamId, r.grade ?? ""]));
-  const sameGroup = (a: number, b: number) => !groups || gradeOf.get(a) === gradeOf.get(b);
+  const grades = new Map(roster.map((r) => [r.teamId, r.grade ?? ""]));
+  const gradeOf = (id: number) => (groups ? (grades.get(id) ?? "") : "");
   const allIds = roster.length ? roster.map((r) => r.teamId) : data.rankings.map((r) => r.teamId);
+  const manyDivisions = data.divisions.filter((d) => d.total > 0).length > 1;
 
-  return [...ourIds].map((id) => {
-    const peers = allIds.filter((x) => sameGroup(x, id));
-    const cut = cutOf(peers.length);
+  // Everything that is the same for a whole comparison group is worked out once
+  // (Worlds has 800+ teams): group size, qualification order, score lists.
+  const size = new Map<string, number>();
+  for (const id of allIds) size.set(gradeOf(id), (size.get(gradeOf(id)) ?? 0) + 1);
+
+  const qualPos = new Map<number, { pos: number; of: number }>();
+  const lists = new Map<string, typeof data.rankings>();
+  for (const r of data.rankings) {
+    const key = `${r.divisionId}|${gradeOf(r.teamId)}`;
+    lists.set(key, [...(lists.get(key) ?? []), r]);
+  }
+  for (const list of lists.values())
+    for (const r of list) qualPos.set(r.teamId, { pos: list.filter((x) => x.rank < r.rank).length + 1, of: list.length });
+
+  const skills = new Map(data.skillsTable.map((r) => [r.teamId, r]));
+  type Field = "total" | "programming";
+  const score = (id: number, f: Field) => skills.get(id)?.[f] ?? 0;
+  const scores = new Map<string, number[]>();
+  const scoresOf = (grade: string, f: Field) => {
+    const key = `${f}|${grade}`;
+    let list = scores.get(key);
+    if (!list) {
+      // Teams without a run count as zero.
+      list = allIds.filter((x) => gradeOf(x) === grade).map((x) => score(x, f)).sort((a, b) => b - a);
+      scores.set(key, list);
+    }
+    return list;
+  };
+
+  return [...ids].map((id) => {
+    const grade = gradeOf(id);
+    const cut = cutOf(size.get(grade) ?? 0);
 
     // Qualification: position among peers in the same division's ranking.
-    const mine = data.rankings.find((r) => r.teamId === id);
-    let qual: Gate = { pos: null, cut, ok: false, need: null };
-    if (mine) {
-      const div = data.rankings.filter((r) => r.divisionId === mine.divisionId && sameGroup(r.teamId, id));
-      const pos = div.filter((r) => r.rank < mine.rank).length + 1;
-      const c = data.divisions.filter((d) => d.total > 0).length > 1 ? cutOf(div.length) : cut;
-      qual = { pos, cut: c, ok: pos <= c, need: null };
-    }
+    const q = qualPos.get(id);
+    const qCut = q && manyDivisions ? cutOf(q.of) : cut;
+    const qual: Gate = { pos: q?.pos ?? null, cut: qCut, ok: !!q && q.pos <= qCut, need: null };
 
-    // Skills (driver + programming) and coding (programming only), peers without runs = 0.
-    const score = (tid: number, f: "total" | "programming") =>
-      data.skillsTable.find((r) => r.teamId === tid)?.[f] ?? 0;
-    const gate = (f: "total" | "programming"): Gate => {
-      const list = peers.map((t) => ({ t, s: score(t, f) })).sort((a, b) => b.s - a.s);
+    // Skills (driver + programming) and coding (programming only).
+    const gate = (f: Field): Gate => {
+      const list = scoresOf(grade, f);
       const me = score(id, f);
-      const pos = me > 0 ? list.filter((x) => x.s > me).length + 1 : null;
-      const line = list[cut - 1]?.s ?? 0;
-      const ok = me > 0 && pos != null && pos <= cut;
-      return { pos, cut, ok, need: ok ? null : Math.max(1, line - me + 1) };
+      const pos = me > 0 ? list.filter((s) => s > me).length + 1 : null;
+      const ok = pos != null && pos <= cut;
+      return { pos, cut, ok, need: ok ? null : Math.max(1, (list[cut - 1] ?? 0) - me + 1) };
     };
 
-    return { teamId: id, group: groups ? (gradeOf.get(id) ?? null) : null, qual, skills: gate("total"), coding: gate("programming") };
+    return { teamId: id, group: groups ? grade || null : null, qual, skills: gate("total"), coding: gate("programming") };
   });
+}
+
+export type ExcellenceContenders = {
+  /** Meet all three. */
+  pass: ExcellenceRow[];
+  /** Exactly one missing: still in reach. */
+  close: ExcellenceRow[];
+  /** Announced Excellence winners. */
+  winners: Set<number>;
+};
+
+/**
+ * Every team at the event against the gate, best combined position first.
+ * That order is only for reading: judges pick the winner, not these numbers.
+ * Null until qualification has rankings (a 0-0 table would "pass" by default).
+ */
+export function excellenceContenders(data: SchoolEventDetail): ExcellenceContenders | null {
+  const started = data.rankings.filter((r) => r.played > 0).map((r) => r.teamId);
+  if (!started.length) return null;
+  const met = (r: ExcellenceRow) => [r.qual, r.skills, r.coding].filter((g) => g.ok).length;
+  const share = (r: ExcellenceRow) =>
+    [r.qual, r.skills, r.coding].reduce((n, g) => n + (g.pos == null ? 9 : g.pos / g.cut), 0);
+  const rows = excellenceRows(data, new Set(started)).sort((a, b) => share(a) - share(b));
+  return {
+    pass: rows.filter((r) => met(r) === 3),
+    close: rows.filter((r) => met(r) === 2),
+    winners: new Set((data.awards ?? []).filter((a) => /^excellence/i.test(a.title)).flatMap((a) => a.teamIds)),
+  };
 }

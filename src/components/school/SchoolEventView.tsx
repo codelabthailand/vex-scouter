@@ -20,6 +20,7 @@ import { LiveDot, ProgramLogo } from "./parts";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AllTeamsView, AwardsView, BracketView, FinalsView, MatchesView, RankTable, SkillsTable, TimeView } from "./event-tabs";
+import { ExcellenceView } from "./ExcellenceView";
 import { AppHeader } from "@/components/AppHeader";
 import { RefreshCw } from "lucide-react";
 import { Flag } from "@/components/Flag";
@@ -108,6 +109,11 @@ export function SchoolEventView({
   }, [cacheKey, load]);
 
   const live = data?.timing === "live";
+  // Excellence contenders are read as "right now": opening them asks for new numbers at once.
+  const pickTab = (next: EventTab) => {
+    setTab(next);
+    if (next === "excellence" && live) void load(true);
+  };
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 15_000);
     // fresh: the server re-fetches parts older than 15 s right away (one lock per
@@ -219,7 +225,7 @@ export function SchoolEventView({
               ))}
           </div>
 
-          {!single && <EventTabs value={tab} onChange={setTab} t={t} bracket={data.program === "V5RC"} />}
+          {!single && <EventTabs value={tab} onChange={pickTab} t={t} bracket={data.program === "V5RC"} />}
 
           {!single && tab === "teams" && (
             <div className="flex items-center gap-2">
@@ -249,7 +255,9 @@ export function SchoolEventView({
           ) : !single && tab === "allteams" ? (
             <AllTeamsView data={data} ourIds={ourIds} t={t} />
           ) : !single && tab === "awards" ? (
-            <AwardsView data={data} ourIds={ourIds} t={t} />
+            <AwardsView data={data} ourIds={ourIds} t={t} onExcellence={() => pickTab("excellence")} />
+          ) : !single && tab === "excellence" ? (
+            <ExcellenceView data={data} ourIds={ourIds} t={t} />
           ) : !single && tab === "rank" ? (
             <RankTable data={data} ourIds={ourIds} t={t} />
           ) : !single && tab === "skills" ? (
@@ -373,7 +381,7 @@ function QuickFilter({
   );
 }
 
-const EVENT_TABS = ["teams", "matches", "bracket", "rank", "skills", "allteams", "awards"] as const;
+const EVENT_TABS = ["teams", "matches", "bracket", "rank", "skills", "allteams", "awards", "excellence"] as const;
 type OurView = "cards" | "time";
 
 /** Icon switch for the "Our teams" tab: team cards ↔ upcoming matches by time. */
@@ -430,6 +438,7 @@ function EventTabs({
     ["bracket", bracket ? t.tabBracket : t.tabFinals],
     ["allteams", t.tabAllTeams],
     ["awards", t.tabAwards],
+    ["excellence", t.exTitle],
   ];
   const picked = more.find(([k]) => k === value);
   const tabClass = (on: boolean) =>
@@ -438,7 +447,7 @@ function EventTabs({
       on ? "bg-primary text-primary-foreground" : "text-muted-foreground",
     );
   return (
-    <div className="grid grid-cols-4 gap-1 rounded-lg border border-border bg-card p-1">
+    <div className="grid grid-cols-[repeat(3,minmax(0,1fr))_auto] gap-1 rounded-lg border border-border bg-card p-1">
       {main.map(([k, label]) => (
         <button key={k} type="button" onClick={() => onChange(k)} aria-pressed={value === k} className={tabClass(value === k)}>
           <span className="truncate">{label}</span>
