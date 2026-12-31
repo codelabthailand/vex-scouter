@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { AppHeader } from "@/components/AppHeader";
+import { AppTitle } from "@/components/AppHeader";
 import { Button } from "@/components/ui/button";
 import { useMonitorSettings } from "@/lib/monitor-settings";
 import { useMonitorText } from "@/lib/i18n/monitor";
@@ -22,7 +22,7 @@ export function PickTeamsView() {
 
   return (
     <div>
-      <AppHeader title={t.pickTitle} back={settings.onboarded && items.length ? "/" : undefined} />
+      <AppTitle title={t.pickTitle} back={settings.onboarded && items.length ? "/" : undefined} />
       <TeamPicker />
       <div className="app-foot mt-5">
         <Button size="lg" onClick={go} disabled={!items.length} className="h-12 w-full rounded-full font-semibold">

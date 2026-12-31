@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ChevronLeft } from "lucide-react";
+import { APP_NAME } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { useSwipe } from "@/hooks/useSwipe";
 
@@ -61,5 +62,44 @@ export function AppHeader({
       {action && <div className="shrink-0">{action}</div>}
       </div>
     </header>
+  );
+}
+
+/**
+ * Quiet header for a screen that is one question ("which teams?"): no red bar,
+ * a small brand line (or the back chevron) and the title as a big page heading.
+ */
+export function AppTitle({ title, back }: { title: React.ReactNode; back?: string }) {
+  const router = useRouter();
+  const goBack = () => {
+    if (back) router.push(back);
+  };
+  useSwipe({ onRight: goBack }, { edge: true, enabled: !!back });
+
+  return (
+    <>
+    {/* Installed on iPhone: the clock is white, so its strip stays red (0px high elsewhere). */}
+    <div aria-hidden className="app-head sticky top-0 z-30 -mx-4" />
+    <header>
+      <div className="flex h-14 items-center">
+        {back ? (
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label="Back"
+            className="-ml-2.5 flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted"
+          >
+            <ChevronLeft className="h-7 w-7" />
+          </button>
+        ) : (
+          <span className="flex items-center gap-2 text-base font-semibold">
+            <Image src="/logo.svg" alt="CodeLab" width={28} height={28} priority className="h-7 w-7" />
+            {APP_NAME}
+          </span>
+        )}
+      </div>
+      <h1 className="pt-1 text-2xl font-bold leading-snug">{title}</h1>
+    </header>
+    </>
   );
 }
