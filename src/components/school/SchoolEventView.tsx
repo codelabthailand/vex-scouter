@@ -386,7 +386,7 @@ function ViewToggle({ value, onChange, t }: { value: OurView; onChange: (v: OurV
           onClick={() => onChange(k)}
           className={cn(
             "flex h-8 w-9 items-center justify-center rounded-md",
-            value === k ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+            value === k ? "filter-on" : "text-muted-foreground",
           )}
         >
           <Icon className="h-4 w-4" />
@@ -426,20 +426,15 @@ function EventTabs({
     ["excellence", t.exTitle],
   ];
   const picked = more.find(([k]) => k === value);
-  const tabClass = (on: boolean) =>
-    cn(
-      "flex min-w-0 items-center justify-center gap-1 rounded-md px-1 py-1.5 text-sm font-medium outline-none",
-      on ? "bg-primary text-primary-foreground" : "text-muted-foreground",
-    );
   return (
     <div className="grid grid-cols-[repeat(3,minmax(0,1fr))_auto] gap-1 app-card p-1">
       {main.map(([k, label]) => (
-        <button key={k} type="button" onClick={() => onChange(k)} aria-pressed={value === k} className={tabClass(value === k)}>
+        <button key={k} type="button" onClick={() => onChange(k)} aria-pressed={value === k} data-on={value === k} className="seg-tab">
           <span className="truncate">{label}</span>
         </button>
       ))}
       <DropdownMenu>
-        <DropdownMenuTrigger className={tabClass(!!picked)}>
+        <DropdownMenuTrigger data-on={!!picked} className="seg-tab">
           <span className="truncate">{picked ? picked[1] : t.tabMore}</span>
           <ChevronDown className="h-3.5 w-3.5 shrink-0" />
         </DropdownMenuTrigger>

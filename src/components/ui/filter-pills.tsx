@@ -13,7 +13,7 @@ export type FilterPill<T extends string | number | boolean | null> = {
 
 /**
  * The one row of pill filters (All / team numbers / divisions / live only).
- * Scrolls sideways on phones; selected pill = primary.
+ * Scrolls sideways on phones; selected pill = `filter-on`.
  */
 export function FilterPills<T extends string | number | boolean | null>({
   options,
@@ -37,7 +37,7 @@ export function FilterPills<T extends string | number | boolean | null>({
             onClick={() => onChange(o.value)}
             className={cn(
               "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold transition-colors",
-              on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground",
+              on ? "filter-on" : "border-border bg-card text-muted-foreground",
             )}
           >
             <span className={cn(o.mono && "fact")}>{o.label}</span>

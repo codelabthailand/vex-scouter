@@ -228,6 +228,23 @@
   @apply max-w-full truncate text-xs leading-tight;
 }
 
+/* Two levels of switches never share a colour (owner, 1 Jan 2027):
+   seg-tab = sections of a screen, black when picked (white on dark);
+   filter-on = filter inside a section, soft tint of the program colour. */
+@utility seg-tab {
+  @apply flex min-w-0 items-center justify-center gap-1 rounded-md px-1 py-2 text-sm font-medium text-muted-foreground outline-none;
+  &[data-on="true"] {
+    background-color: var(--foreground);
+    color: var(--background);
+    font-weight: 600;
+  }
+}
+@utility filter-on {
+  border-color: var(--primary);
+  background-color: color-mix(in oklab, var(--primary) 12%, var(--card));
+  color: color-mix(in oklab, var(--primary) 85%, var(--foreground));
+}
+
 /* Main action at the bottom of a screen, above the tabs. */
 @utility app-foot {
   @apply sticky z-20 -mx-4 bg-background px-4 pb-3 pt-2;

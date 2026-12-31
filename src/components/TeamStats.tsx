@@ -10,7 +10,6 @@ import { ProfileResult, type ProfileData } from "@/components/TeamProfileResult"
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
 import { EventStats, MatchList, MatchScope } from "@/components/school/match-parts";
 import type { PredictModels } from "@/lib/predict";
-import { cn } from "@/lib/utils";
 import { useSwipe } from "@/hooks/useSwipe";
 import { useMonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
@@ -209,10 +208,8 @@ export function TeamStatsBody({
               key={k}
               type="button"
               onClick={() => setTab(k)}
-              className={cn(
-                "rounded-md px-3 py-2 text-sm font-medium",
-                tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground",
-              )}
+              data-on={tab === k}
+              className="seg-tab"
             >
               {label}
             </button>
