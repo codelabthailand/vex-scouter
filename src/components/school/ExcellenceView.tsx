@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CircleCheck, CircleHelp, CircleX, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { excellenceContenders, excellenceRows, type ExcellenceRow, type Gate } from "@/lib/excellence";
 import type { MonitorText } from "@/lib/i18n/monitor";
@@ -68,6 +69,16 @@ export function ExcellenceView({ data, ourIds, t }: { data: SchoolEventDetail; o
   );
 }
 
+/**
+ * How many of the three a team that passed is in the top 3 of. A fact, not a
+ * chance: predictions name the wrong team more than half the time
+ * (project/knowledge/excellence-study.md). None → no badge.
+ */
+function Top3Badge({ r, t }: { r: ExcellenceRow; t: MonitorText }) {
+  if (!r.top3 || !(r.qual.ok && r.skills.ok && r.coding.ok)) return null;
+  return <Badge variant={r.top3 === 3 ? "gold" : "default"}>{t.exTop3(r.top3)}</Badge>;
+}
+
 /** One team: name, then the three criteria side by side (position / worst position that passes). */
 function Contender({ r, data, ours, won, t }: { r: ExcellenceRow; data: SchoolEventDetail; ours: boolean; won: boolean; t: MonitorText }) {
   const sk = data.skillsTable.find((x) => x.teamId === r.teamId);
@@ -102,6 +113,7 @@ function Contender({ r, data, ours, won, t }: { r: ExcellenceRow; data: SchoolEv
             {t.exWon}
           </span>
         )}
+        <Top3Badge r={r} t={t} />
         {r.group && <span className="text-xs text-muted-foreground">{r.group}</span>}
       </div>
       <div className="grid grid-cols-3 gap-2">
@@ -160,7 +172,10 @@ function OurTeams({ data, ourIds, t }: { data: SchoolEventDetail; ourIds: Set<nu
         );
         return (
           <li key={r.teamId} data-our-row="" className={cn("space-y-1 rounded-md border px-2 py-2 text-sm", all ? "state-active" : "state-past")}>
-            <ScopedChip id={r.teamId} ctx={ctx} />
+            <div className="flex flex-wrap items-center gap-2">
+              <ScopedChip id={r.teamId} ctx={ctx} />
+              <Top3Badge r={r} t={t} />
+            </div>
             {r.group && <p className="text-xs text-muted-foreground">{t.exGroup(r.group)}</p>}
             {line(t.exQual, r.qual, false)}
             {line(t.exSkills, r.skills, true, skillsExtra)}

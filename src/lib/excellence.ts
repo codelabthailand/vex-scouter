@@ -34,6 +34,8 @@ export type ExcellenceRow = {
   qual: Gate;
   skills: Gate;
   coding: Gate;
+  /** In how many of the three the team is in the top 3 (of its group). */
+  top3: number;
 };
 
 const cutOf = (n: number) => Math.max(1, Math.ceil(n * EXCELLENCE_SHARE));
@@ -101,7 +103,10 @@ export function excellenceRows(data: SchoolEventDetail, ids: Iterable<number>): 
       return { pos, cut, ok, need: ok ? null : Math.max(1, (list[cut - 1] ?? 0) - me + 1) };
     };
 
-    return { teamId: id, group: groups ? grade || null : null, qual, skills: gate("total"), coding: gate("programming") };
+    const skillsGate = gate("total");
+    const coding = gate("programming");
+    const top3 = [qual, skillsGate, coding].filter((g) => g.pos != null && g.pos <= 3).length;
+    return { teamId: id, group: groups ? grade || null : null, qual, skills: skillsGate, coding, top3 };
   });
 }
 

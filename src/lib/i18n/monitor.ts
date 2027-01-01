@@ -113,7 +113,8 @@ const th = {
   exTries: (n: number) => `ทำไป ${n}/3 ครั้ง`,
   exNotRun: "ยังไม่ได้ทำ — ต้องมีคะแนนมากกว่า 0",
   exAllPass: "ผ่านเกณฑ์ตัวเลขครบ",
-  exJudged: "ที่เหลือกรรมการตัดสิน (แอปเช็คไม่ได้):",
+  exTop3: (n: number) => (n === 3 ? "Top 3 · ครบ 3 ด้าน" : `Top 3 · ${n} ด้าน`),
+  exJudged: "ผ่านเกณฑ์แล้ว กรรมการตัดสินจากเล่มและสัมภาษณ์",
   exJudgedItems: [
     "สัมภาษณ์ทีม (Team Interview) คุณภาพสูง",
     "Engineering Notebook ติดอันดับต้น ๆ และเป็นตัวเต็ง Design Award",
@@ -364,7 +365,8 @@ const en: typeof th = {
   exTries: (n) => `${n}/3 runs used`,
   exNotRun: "Not run yet — needs a score above 0",
   exAllPass: "Meets every performance criterion",
-  exJudged: "Still up to the judges (the app can't check):",
+  exTop3: (n) => (n === 3 ? "Top 3 · all three" : `Top 3 · ${n} of 3`),
+  exJudged: "Past the criteria, judges decide from the notebook and the interview",
   exJudgedItems: [
     "A high-quality Team Interview",
     "Engineering Notebook at or near the top, a strong Design Award candidate",
