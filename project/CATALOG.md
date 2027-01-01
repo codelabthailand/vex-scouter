@@ -22,4 +22,5 @@
 ### knowledge/
 | File | KB | Sections | About |
 |---|---|---|---|
-| [monitor-app.md](knowledge/monitor-app.md) | 2 | 4 | How the coach/school monitor works: routes, data flow, push, caches. Rules-of-thumb learned while building it. |
+| [excellence-study.md](knowledge/excellence-study.md) | 2 | 3 | Every finished VIQRC + V5RC event up to 1 Jan 2027: 1,243 events, 869 Excellence awards with usable numbers (I |
+| [monitor-app.md](knowledge/monitor-app.md) | 7 | 4 | How the coach/school monitor works: routes, data flow, push, caches. Rules-of-thumb learned while building it. |
