@@ -247,7 +247,7 @@ function Footer() {
             </p>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Data from RobotEvents API · Not affiliated with REC Foundation
+            Data from events.vex.com · Not affiliated with REC Foundation
           </p>
         </div>
       </div>

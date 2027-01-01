@@ -22,6 +22,7 @@
 - Old pages (Rankings/Scout/Compare) use SQLite → do not work on Vercel; removed from the menu.
 
 ## Data
+- ⛔ The source is now called **events.vex.com** (owner 1 Jan 2027: "RobotEvents" is the old name and confuses). Never write "RobotEvents" on screen or in replies; it stays only in code names (`lib/robotevents`, `ROBOTEVENTS_TOKEN`) and older notes.
 - RobotEvents v2 (rate limit ~85/min). Central age policy `DATA_AGE` in `src/lib/school-match.ts` (live 30s / upcoming 1h / past 1d); server memo in `src/lib/school-monitor.ts` with MIN_FRESH 15s and serve-stale on failure; `lastMatches`/`lastNames` fallbacks when a fresh fetch returns empty.
 - **Where data is kept (1 Jan 2027)** — user never waits for RobotEvents for something already stored:
   - one event (matches, rankings, skills, awards, teams) → `vexhub_event_cache` via `src/lib/event-cache.ts`; live matches 30 s, past 1 day.
