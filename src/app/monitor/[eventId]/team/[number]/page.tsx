@@ -12,6 +12,7 @@ export default async function SchoolTeamPage(props: {
   return (
     <AppShell maxWidth="app" bare>
       <SchoolTeamView
+        key={`${eventId}:${number}`} // another event of the team opens on "This event"
         eventId={Number(eventId)}
         number={decodeURIComponent(number).toUpperCase()}
         program={(program ?? "V5RC").toUpperCase()}

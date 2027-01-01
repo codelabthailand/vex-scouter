@@ -204,8 +204,17 @@ export function EventRow({
   mine = false,
   href,
   hideTeams = false,
+  onOpen,
+  plain = false,
+  children,
   t,
 }: {
+  /** Tap handler; returns true when it opened the event itself (no navigation). */
+  onOpen?: () => boolean;
+  /** White card also when it is over (a page about past events). */
+  plain?: boolean;
+  /** Extra line under the event, e.g. a team's results there. */
+  children?: React.ReactNode;
   /** One-team screens: the chips would repeat that team on every row. */
   hideTeams?: boolean;
   item: SchoolEventItem;
@@ -221,15 +230,18 @@ export function EventRow({
           href ??
           (mine ? `/monitor/${event.id}?mine=1` : `/monitor/${event.id}`)
         }
+        onClick={(ev) => {
+          if (onOpen?.()) ev.preventDefault();
+        }}
         className={cn(
           "block space-y-1.5 px-3.5 py-3 transition-colors",
           timing === "live" && "state-active rounded-lg border-2",
-          timing === "upcoming" && "app-card",
-          timing === "past" && "state-past rounded-lg border",
+          (timing === "upcoming" || (plain && timing === "past")) && "app-card",
+          timing === "past" && !plain && "state-past rounded-lg border",
         )}
       >
         <div className="flex items-center gap-3">
-          <DateTile start={event.start} end={event.end} locale={t.locale} muted={timing === "past"} />
+          <DateTile start={event.start} end={event.end} locale={t.locale} muted={timing === "past" && !plain} />
           <div className="min-w-0 flex-1 space-y-1">
             {timing === "live" && (
               <span className="inline-flex items-center gap-1 rounded bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">
@@ -259,6 +271,7 @@ export function EventRow({
             />
           ))}
         </div>}
+        {children}
       </Link>
     </li>
   );

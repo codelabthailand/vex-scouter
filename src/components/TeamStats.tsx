@@ -141,8 +141,11 @@ export function selfRef(target: TeamStatsTarget, extra?: Record<string, TeamRef>
 export function TeamStatsBody({
   target,
   onRoster,
+  onLeave,
 }: {
   target: TeamStatsTarget;
+  /** Another event of the team was opened (the dialog closes itself). */
+  onLeave?: () => void;
   /** Receives the event roster once loaded (header chip flag/name). */
   onRoster?: (names: Record<string, TeamRef>) => void;
 }) {
@@ -164,7 +167,7 @@ export function TeamStatsBody({
         const j = await r.json();
         if (!r.ok) throw new Error(j.error ?? "Failed to load team");
         const v: Profile = { data: j as ProfileData };
-        profileCache.set(pKey, v);
+        if (!v.data.partial) profileCache.set(pKey, v);
         setProfiles((m) => ({ ...m, [pKey]: v }));
       })
       .catch((e) => setProfiles((m) => ({ ...m, [pKey]: { error: (e as Error).message } })));
@@ -248,7 +251,20 @@ export function TeamStatsBody({
       ) : "error" in profile ? (
         <ErrorAlert message={profile.error} size="md" />
       ) : (
-        <ProfileResult data={profile.data} />
+        <ProfileResult
+          data={profile.data}
+          program={target.program}
+          eventHref={(id) => teamScreenHref({ ...target, eventId: id }, backFromHere())}
+          onEvent={(id) => {
+            if (id === target.eventId) {
+              setTab("event");
+              window.scrollTo(0, 0);
+              return true;
+            }
+            onLeave?.();
+            return false;
+          }}
+        />
       )}
     </div>
   );
@@ -288,7 +304,7 @@ function TeamStatsDialog({
             {target && <TeamChip team={selfRef(target, roster)} className="text-base" highlight />}
           </div>
           {target && (
-            <TeamStatsBody key={`${stack.length}:${target.number}`} target={target} onRoster={setRoster} />
+            <TeamStatsBody key={`${stack.length}:${target.number}`} target={target} onRoster={setRoster} onLeave={onClose} />
           )}
         </div>
       </DialogContent>

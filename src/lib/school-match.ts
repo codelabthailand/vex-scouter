@@ -256,6 +256,9 @@ export function timingOf(e: { start?: string | null; end?: string | null }, now 
   return "past";
 }
 
+/** "Excellence Award - High School (VRC/VEXU/VAIRC)" → drop the program list. */
+export const awardTitle = (title: string) => title.replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+/g, " ").trim();
+
 /** The one W-L-T format (chips, ranking table …): "3-0-0". */
 export function fmtRecord(r: { w: number; l: number; t: number }): string {
   return `${r.w}-${r.l}-${r.t}`;

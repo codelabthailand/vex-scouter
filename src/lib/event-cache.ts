@@ -9,6 +9,7 @@ import {
 } from "@/lib/robotevents/events";
 import type { Award, EventRef, Match, Ranking, Skill, Team } from "@/lib/robotevents/schemas";
 import { DATA_AGE, timingOf } from "@/lib/school-match";
+import { mapWithConcurrency } from "@/lib/robotevents/pool";
 import { rest, supabaseConfigured } from "@/lib/supabase-rest";
 
 /*
@@ -135,6 +136,32 @@ async function direct(eventId: number): Promise<EventData> {
     skills: skills as Skill[],
     awards: awards as Award[],
   };
+}
+
+/**
+ * Awards of many events: one Supabase read, then only what was never stored
+ * (two at a time, RobotEvents is limited). null = could not be loaded.
+ */
+export async function loadManyAwards(events: { id: number; start: string | null; end: string | null }[]): Promise<Map<number, Award[] | null>> {
+  const out = new Map<number, Award[] | null>();
+  if (!events.length) return out;
+  const stored = supabaseConfigured()
+    ? (((await rest(`${TABLE}?event_id=in.(${events.map((e) => e.id).join(",")})&part=eq.awards&select=event_id,part,data,fetched_at`).catch(
+        () => null,
+      )) ?? []) as (Row & { event_id: number })[])
+    : null;
+  const byId = new Map((stored ?? []).map((r) => [r.event_id, r]));
+  await mapWithConcurrency(events, 2, async (e) => {
+    const row = byId.get(e.id);
+    if (row) {
+      out.set(e.id, row.data as Award[]);
+      if (ageSec(row) > (timingOf(e) === "past" ? 86400 : 600)) refreshLater(e.id, "awards", null, row.data);
+      return;
+    }
+    const load = stored ? refresh(e.id, "awards", null) : getEventAwards(e.id, 3600);
+    out.set(e.id, (await load.catch(() => null)) as Award[] | null);
+  });
+  return out;
 }
 
 /** Every part of one event: one Supabase read, background refresh of stale parts. */

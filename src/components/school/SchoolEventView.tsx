@@ -48,7 +48,10 @@ export function SchoolEventView({
   team,
   track = [],
   initialTab = null,
+  back,
 }: {
+  /** Where it was opened from, when that is not the event list (results page). */
+  back?: string;
   eventId: number;
   team: string | null;
   /** ?tab= — open on that section (e.g. "matches" from a team's "whole event" link). */
@@ -161,7 +164,7 @@ export function SchoolEventView({
     <PullToRefresh onRefresh={() => load(true)}>
     <div className="space-y-3" data-program={data?.program}>
       <AppHeader
-        back={EVENT_LIST_HREF}
+        back={back ?? EVENT_LIST_HREF}
         action={
           mine && (
             <Link href={EVENT_LIST_HREF} className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold hover:bg-muted">

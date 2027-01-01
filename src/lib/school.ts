@@ -54,7 +54,19 @@ export type SchoolEventItem = {
   teams: SchoolTeam[];
 };
 
+/** One event where our teams won something (the results page). */
+export type SchoolResult = SchoolEventItem & { awards: { id: number; title: string; teamIds: number[] }[] };
+export type SchoolResultsResponse = {
+  generatedAt: number;
+  /** Events already played (or being played) by our teams, with or without awards. */
+  events: SchoolResult[];
+  /** Something could not be loaded: the totals may be too low. */
+  partial: boolean;
+};
+
 export type SchoolEventsResponse = {
+  /** Teams whose event list could not be loaded. */
+  missing?: number;
   generatedAt: number;
   events: SchoolEventItem[];
 };

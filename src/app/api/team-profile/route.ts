@@ -7,6 +7,9 @@ import { getTeamSkills } from "@/lib/robotevents/skills";
 import { findCurrentSeason } from "@/lib/robotevents/season";
 import { findProgram } from "@/lib/robotevents/programs";
 
+/** A part RobotEvents refused (rate limit) is null = "unknown", never "0". */
+const part = <T,>(load: () => Promise<T>): Promise<T | null> => load().catch(() => null);
+
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const teamNumber = url.searchParams.get("team")?.trim().toUpperCase();
@@ -31,12 +34,17 @@ export async function GET(req: Request) {
       );
     }
 
-    const [awards, events, rankings, skills] = await Promise.all([
-      getTeamAwards(team.id, season.id).catch(() => []),
-      getTeamEvents(team.id, season.id).catch(() => []),
-      getTeamRankings(team.id, season.id).catch(() => []),
-      getTeamSkills(team.id, season.id).catch(() => []),
+    const [awardsPart, events, rankingsPart, skillsPart] = await Promise.all([
+      part(() => getTeamAwards(team.id, season.id)),
+      // No event list = no page: an error says so, an empty list would lie.
+      getTeamEvents(team.id, season.id),
+      part(() => getTeamRankings(team.id, season.id)),
+      part(() => getTeamSkills(team.id, season.id)),
     ]);
+
+    const awards = awardsPart ?? [];
+    const rankings = rankingsPart ?? [];
+    const skills = skillsPart ?? [];
 
     // Group awards by event.
     const awardsByEvent = new Map<number, typeof awards>();
@@ -65,7 +73,14 @@ export async function GET(req: Request) {
           .reduce((m, s) => Math.max(m, s.score), 0);
 
         return {
-          event: { id: e.id, name: e.name, start: e.start, end: e.end, level: e.level },
+          event: {
+            id: e.id,
+            name: e.name,
+            start: e.start ?? null,
+            end: e.end ?? null,
+            city: e.location?.city ?? null,
+            country: e.location?.country ?? null,
+          },
           rank: rank?.rank ?? null,
           wins: rank?.wins ?? null,
           losses: rank?.losses ?? null,
@@ -88,7 +103,8 @@ export async function GET(req: Request) {
     return NextResponse.json({
       team,
       season,
-      totalAwards: awards.length,
+      partial: !awardsPart || !rankingsPart || !skillsPart,
+      totalAwards: awardsPart ? awards.length : null,
       totalEvents: events.length,
       bestSkillsScore: bestProg + bestDriver || null,
       bestProg: bestProg || null,

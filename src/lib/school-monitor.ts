@@ -1,5 +1,5 @@
 import { getTeamEvents } from "@/lib/robotevents/events";
-import { loadEventData } from "@/lib/event-cache";
+import { loadEventData, loadManyAwards } from "@/lib/event-cache";
 import { powerRatings, type PowerRating } from "@/lib/opr";
 import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findCurrentSeason } from "@/lib/robotevents/season";
@@ -14,6 +14,7 @@ import {
   playOrder,
   queueFor,
   summarizeSkills,
+  awardTitle,
   timingOf,
 } from "@/lib/school-match";
 import {
@@ -24,6 +25,7 @@ import {
   type SchoolEventInfo,
   type SchoolEventItem,
   type SchoolEventsResponse,
+  type SchoolResultsResponse,
   type SchoolTeam,
   type TeamAtEvent,
   type RankRow,
@@ -125,6 +127,7 @@ export function getSchoolEvents(fresh = false): Promise<SchoolEventsResponse> {
       seasonByProgram.set(p, (await findCurrentSeason(findProgram(p)!.id)).id);
     }
 
+    let missing = 0;
     const byEvent = new Map<number, SchoolEventItem>();
     await mapWithConcurrency(active, 4, async (t) => {
       const seasonId = seasonByProgram.get(t.program)!;
@@ -132,7 +135,10 @@ export function getSchoolEvents(fresh = false): Promise<SchoolEventsResponse> {
       // cached list — never drop a team from its event because of a blip.
       const events = await getTeamEvents(t.id, seasonId, fresh ? 0 : 60 * 60)
         .catch(() => getTeamEvents(t.id, seasonId))
-        .catch(() => [] as EventRef[]);
+        .catch(() => {
+          missing++;
+          return [] as EventRef[];
+        });
       for (const e of events) {
         const item = byEvent.get(e.id) ?? {
           event: toInfo(e),
@@ -157,8 +163,33 @@ export function getSchoolEvents(fresh = false): Promise<SchoolEventsResponse> {
         const tb = new Date(b.event.start ?? 0).getTime();
         return a.timing === "past" ? tb - ta : ta - tb; // past: newest first
       });
-    return { generatedAt: Date.now(), events };
+    return { generatedAt: Date.now(), events, missing };
   });
+}
+
+/* ───────────── results of the season ───────────── */
+
+/** Every event our teams have played, with the awards they won there. */
+export async function getSchoolResults(): Promise<SchoolResultsResponse> {
+  const { events, missing } = await getSchoolEvents();
+  const played = events.filter((e) => e.timing !== "upcoming");
+  const awards = await loadManyAwards(played.map((e) => e.event));
+  let partial = !!missing;
+  const results = played.map((e) => {
+    const list = awards.get(e.event.id);
+    if (!list) partial = true;
+    const ours = new Set(e.teams.map((x) => x.id));
+    return {
+      ...e,
+      awards: [...(list ?? [])]
+        .sort((a, b) => (a.order ?? 99) - (b.order ?? 99))
+        .map((a) => ({ id: a.id, title: awardTitle(a.title), teamIds: (a.teamWinners ?? []).map((w) => w.team.id).filter((id) => ours.has(id)) }))
+        .filter((a) => a.teamIds.length),
+    };
+  });
+  // Latest first, also when one is being played.
+  results.sort((a, b) => new Date(b.event.start ?? 0).getTime() - new Date(a.event.start ?? 0).getTime());
+  return { generatedAt: Date.now(), events: results, partial };
 }
 
 /* ───────────── step 2: one event ───────────── */
@@ -386,8 +417,7 @@ export function getSchoolEvent(
       .sort((a, b) => (a.order ?? 99) - (b.order ?? 99))
       .map((a) => ({
         id: a.id,
-        // "Excellence Award - High School (VRC/VEXU/VAIRC)" → drop the program list.
-        title: a.title.replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+/g, " ").trim(),
+        title: awardTitle(a.title),
         teamIds: (a.teamWinners ?? []).map((w) => w.team.id),
         people: a.individualWinners ?? [],
         qualifies: a.qualifications ?? [],

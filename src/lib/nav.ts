@@ -3,6 +3,7 @@ import {
   Cake,
   Settings,
   Search,
+  Trophy,
   CalendarDays,
   Users,
   type LucideIcon,
@@ -11,8 +12,8 @@ import {
 export type NavItem = {
   href: string;
   /** Keys in the monitor dictionary (Thai / English). */
-  label: "navTeams" | "navEvents" | "navFind" | "navAge" | "navGuide" | "settings";
-  hint?: "navAgeHint" | "navGuideHint" | "navSettingsHint";
+  label: "navTeams" | "navResults" | "navEvents" | "navFind" | "navAge" | "navGuide" | "settings";
+  hint?: "navResultsHint" | "navAgeHint" | "navGuideHint" | "navSettingsHint";
   icon: LucideIcon;
   /**
    * Additional route prefixes that should mark this item as active.
@@ -34,6 +35,8 @@ export const PRIMARY_NAV: NavItem[] = [
 // More — the sheet behind the last tab, one row + one line each.
 // Rankings live in each event's "Ranking" tab; Compare removed (owner).
 export const TOOLS_NAV: NavItem[] = [
+  // What CodeLab teams have won this season, event by event.
+  { href: "/results", label: "navResults", hint: "navResultsHint", icon: Trophy },
   { href: "/age-check", label: "navAge", hint: "navAgeHint", icon: Cake },
   // What Rank / WP / OPR / CCWM … mean (bilingual, follows Settings).
   { href: "/guide", label: "navGuide", hint: "navGuideHint", icon: BookOpen },
