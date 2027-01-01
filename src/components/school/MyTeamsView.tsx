@@ -23,7 +23,7 @@ import { matchStarted, readLocal, writeLocal } from "@/lib/school-match";
 import type { WatchedTeam } from "@/lib/watchlist";
 import { eventCacheKey, useEventScope } from "./event-scope";
 import { EventStats, MatchScope, NextFacts } from "./match-parts";
-import { NotifyInvite } from "./NotifyInvite";
+import { NotifyToggle } from "./NotifyToggle";
 import { DateTile, LiveDot, ProgramTabs } from "./parts";
 import { EventGroups, EventRow } from "./SchoolEventsView";
 import { TeamCard } from "./SchoolEventView";
@@ -155,7 +155,7 @@ export function MyTeamsView() {
           <OneTeam it={one} entry={events[keyOf(one)]} detail={details[currentEvent(events[keyOf(one)])?.event.id ?? 0]} t={t} />
         )}
         {items.length > 1 && <ManyTeams items={items} events={events} live={live} liveCount={liveCount} isLive={isLive} t={t} />}
-        {items.length > 0 && <NotifyInvite />}
+        {items.length > 0 && <NotifyToggle home />}
         {one && <OtherEvents it={one} entry={events[keyOf(one)]} t={t} />}
       </div>
     </PullToRefresh>
