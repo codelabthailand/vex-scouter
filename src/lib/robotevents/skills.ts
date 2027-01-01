@@ -9,13 +9,14 @@ const CONCURRENCY = 1;
 export async function getTeamSkills(
   teamId: number,
   seasonId: number,
+  revalidate = 10 * 60,
 ): Promise<Skill[]> {
   return reGetAllPaged(
     `/teams/${teamId}/skills`,
     { "season[]": seasonId },
     SkillSchema,
     {
-      revalidate: 10 * 60,
+      revalidate,
       tags: [`team:${teamId}`, `team:${teamId}:skills`],
     },
     5,

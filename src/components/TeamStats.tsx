@@ -10,10 +10,11 @@ import { ProfileResult, type ProfileData } from "@/components/TeamProfileResult"
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
 import { EventStats, MatchList, MatchScope } from "@/components/school/match-parts";
 import type { PredictModels } from "@/lib/predict";
+import { forceRefetch, useStoredFetch } from "@/hooks/useStoredFetch";
 import { useSwipe } from "@/hooks/useSwipe";
 import { useMonitorText } from "@/lib/i18n/monitor";
 import type { Match } from "@/lib/robotevents/schemas";
-import { playOrder } from "@/lib/school-match";
+import { DATA_AGE, playOrder, type Timing } from "@/lib/school-match";
 
 /*
  * Central "open a team's stats".
@@ -88,34 +89,33 @@ export function TeamStatsProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-type Profile = { data: ProfileData } | { error: string };
-type EventMatches =
-  | {
-      teamId: number;
-      matches: Match[];
-      teamInfo: Record<string, TeamRef>;
-      /** lib/predict models (absent in responses cached before it existed). */
-      predict?: PredictModels;
-      skills: {
-        total: number;
-        driver: number | null;
-        programming: number | null;
-        driverAttempts: number;
-        programmingAttempts: number;
-      } | null;
-      queue: { matchId: number; ahead: number; eta: string | null; nowLabel: string | null } | null;
-    }
-  | { error: string };
+type EventMatches = {
+  teamId: number;
+  matches: Match[];
+  teamInfo: Record<string, TeamRef>;
+  timing?: Timing;
+  /** lib/predict models (absent in responses cached before it existed). */
+  predict?: PredictModels;
+  skills: {
+    total: number;
+    driver: number | null;
+    programming: number | null;
+    driverAttempts: number;
+    programmingAttempts: number;
+  } | null;
+  queue: { matchId: number; ahead: number; eta: string | null; nowLabel: string | null } | null;
+};
 
-// Module caches spare refetches; results also live in component state
-// (React Compiler memoises reads of a plain Map).
-const profileCache = new Map<string, Profile>();
-const eventCache = new Map<string, EventMatches>();
+const seasonKey = (t: TeamStatsTarget) => `season:${t.program}:${t.number}:${t.seasonId ?? ""}`;
+const eventKey = (t: TeamStatsTarget) => (t.eventId ? `event:${t.eventId}:${t.program}:${t.number}` : null);
+/** While the event is on, the open screen follows it by itself. */
+const pollLive = (d: EventMatches) => (d.timing === "live" ? DATA_AGE.live.matches * 1000 : null);
 
-/** Drop cached stats of one team (pull-to-refresh on the team screen). */
-export function clearTeamStatsCache(t: TeamStatsTarget) {
-  profileCache.delete(`${t.program}:${t.number}:${t.seasonId ?? ""}`);
-  if (t.eventId) eventCache.delete(`${t.eventId}:${t.program}:${t.number}`);
+/** Pull to refresh on the team screen: ask for fresh data, the old stays visible meanwhile. */
+export function refreshTeamStats(t: TeamStatsTarget) {
+  forceRefetch(seasonKey(t));
+  const e = eventKey(t);
+  if (e) forceRefetch(e);
 }
 
 /** The team's own ref (flag, name, rank, W/L/T) from the event roster. */
@@ -151,51 +151,21 @@ export function TeamStatsBody({
 }) {
   const { t } = useMonitorText();
   const [tab, setTab] = useState<"event" | "season">(target.eventId ? "event" : "season");
-  const [profiles, setProfiles] = useState<Record<string, Profile>>({});
-  const [events, setEvents] = useState<Record<string, EventMatches>>({});
-
-  const pKey = `${target.program}:${target.number}:${target.seasonId ?? ""}`;
-  const eKey = target.eventId ? `${target.eventId}:${target.program}:${target.number}` : null;
+  const eKey = eventKey(target);
   const showEvent = !!eKey && tab === "event";
+  const qs = new URLSearchParams({ team: target.number, program: target.program });
+  const eventUrl = `/api/events/${target.eventId}/team-matches?${qs}`;
+  if (target.seasonId) qs.set("season", String(target.seasonId));
+  const profile = useStoredFetch<ProfileData>(showEvent ? null : seasonKey(target), `/api/team-profile?${qs}`);
+  const ev = useStoredFetch<EventMatches>(showEvent ? eKey : null, eventUrl, pollLive);
 
+  // Roster (header rank/record) is fresh data; selfRef layers it over the cached snapshot.
+  const info = ev && "data" in ev ? ev.data.teamInfo : undefined;
   useEffect(() => {
-    if (showEvent || profileCache.has(pKey)) return;
-    const qs = new URLSearchParams({ team: target.number, program: target.program });
-    if (target.seasonId) qs.set("season", String(target.seasonId));
-    fetch(`/api/team-profile?${qs.toString()}`)
-      .then(async (r) => {
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error ?? "Failed to load team");
-        const v: Profile = { data: j as ProfileData };
-        if (!v.data.partial) profileCache.set(pKey, v);
-        setProfiles((m) => ({ ...m, [pKey]: v }));
-      })
-      .catch((e) => setProfiles((m) => ({ ...m, [pKey]: { error: (e as Error).message } })));
-  }, [target, pKey, showEvent]);
+    if (info) onRoster?.(info);
+  }, [info, onRoster]);
 
-  useEffect(() => {
-    if (!target.eventId || !eKey || !showEvent) return;
-    // Roster (header rank/record) is fresh data; selfRef layers it over the cached snapshot.
-    const hit = eventCache.get(eKey);
-    if (hit) {
-      if ("teamInfo" in hit) onRoster?.(hit.teamInfo);
-      return;
-    }
-    const qs = new URLSearchParams({ team: target.number, program: target.program });
-    fetch(`/api/events/${target.eventId}/team-matches?${qs.toString()}`)
-      .then(async (r) => {
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error ?? "Failed to load matches");
-        eventCache.set(eKey, j as EventMatches);
-        setEvents((m) => ({ ...m, [eKey]: j as EventMatches }));
-        onRoster?.(j.teamInfo ?? {});
-      })
-      .catch((e) => setEvents((m) => ({ ...m, [eKey]: { error: (e as Error).message } })));
-  }, [target, eKey, showEvent, onRoster]);
-
-  const profile = profiles[pKey] ?? profileCache.get(pKey);
-  const ev = eKey ? (events[eKey] ?? eventCache.get(eKey)) : undefined;
-  const roster = mergeRefs(target.names, ev && !("error" in ev) ? ev.teamInfo : undefined);
+  const roster = mergeRefs(target.names, info);
 
   return (
     <div className="min-w-0 space-y-3">
@@ -224,7 +194,7 @@ export function TeamStatsBody({
         !ev ? (
           <LoadingState size="md" label={t.loading} />
         ) : "error" in ev ? (
-          <ErrorAlert message={ev.error} size="md" />
+          <ErrorAlert message={ev.error || t.loadRetry} size="md" />
         ) : (
           <MatchScope.Provider
             value={{
@@ -233,13 +203,13 @@ export function TeamStatsBody({
               eventId: target.eventId,
               eventName: target.eventName,
               names: roster,
-              predict: ev.predict,
+              predict: ev.data.predict,
             }}
           >
-            {ev.matches.length ? (
+            {ev.data.matches.length ? (
               <>
-                <EventStats matches={ev.matches} teamId={ev.teamId} skills={ev.skills} t={t} />
-                <MatchList matches={sortMatches(ev.matches)} teamId={ev.teamId} t={t} queue={ev.queue} />
+                <EventStats matches={ev.data.matches} teamId={ev.data.teamId} skills={ev.data.skills} t={t} />
+                <MatchList matches={sortMatches(ev.data.matches)} teamId={ev.data.teamId} t={t} queue={ev.data.queue} />
               </>
             ) : (
               <div className="py-8 text-center text-sm text-muted-foreground">{t.noMatchesYet}</div>
@@ -249,7 +219,7 @@ export function TeamStatsBody({
       ) : !profile ? (
         <LoadingState size="md" label={t.loading} />
       ) : "error" in profile ? (
-        <ErrorAlert message={profile.error} size="md" />
+        <ErrorAlert message={profile.error || t.loadRetry} size="md" />
       ) : (
         <ProfileResult
           data={profile.data}

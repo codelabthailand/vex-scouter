@@ -1,5 +1,6 @@
 import { getTeamEvents } from "@/lib/robotevents/events";
 import { loadEventData, loadManyAwards } from "@/lib/event-cache";
+import { cachedDoc } from "@/lib/doc-cache";
 import { powerRatings, type PowerRating } from "@/lib/opr";
 import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findCurrentSeason } from "@/lib/robotevents/season";
@@ -15,6 +16,7 @@ import {
   queueFor,
   summarizeSkills,
   awardTitle,
+  byTiming,
   timingOf,
 } from "@/lib/school-match";
 import {
@@ -95,7 +97,18 @@ function toInfo(e: EventRef): SchoolEventInfo {
   };
 }
 
+/** CodeLab's teams. Kept in Supabase 6 h (new registrations appear slowly). */
 export async function loadRoster(): Promise<SchoolTeam[]> {
+  const { data } = await cachedDoc({
+    key: "roster",
+    ttl: () => 6 * 3600,
+    complete: (d: SchoolTeam[]) => d.length > 0,
+    build: askRoster,
+  });
+  return data;
+}
+
+async function askRoster(): Promise<SchoolTeam[]> {
   const lists = await Promise.all(
     SCHOOL_PREFIXES.map(async ({ program, prefixes }) => {
       const def = findProgram(program)!;
@@ -119,52 +132,56 @@ export async function loadRoster(): Promise<SchoolTeam[]> {
 
 /* ───────────── step 1: event list ───────────── */
 
+/** Kept in Supabase (lib/doc-cache): the list costs one RobotEvents call per team. */
 export function getSchoolEvents(fresh = false): Promise<SchoolEventsResponse> {
   return eventsMemo("all", fresh, async () => {
-    const active = (await loadRoster()).filter((t) => t.registered);
-    const seasonByProgram = new Map<ProgramCode, number>();
-    for (const p of new Set(active.map((t) => t.program))) {
-      seasonByProgram.set(p, (await findCurrentSeason(findProgram(p)!.id)).id);
-    }
-
-    let missing = 0;
-    const byEvent = new Map<number, SchoolEventItem>();
-    await mapWithConcurrency(active, 4, async (t) => {
-      const seasonId = seasonByProgram.get(t.program)!;
-      // A fresh read that fails (rate limit / timeout) falls back to the
-      // cached list — never drop a team from its event because of a blip.
-      const events = await getTeamEvents(t.id, seasonId, fresh ? 0 : 60 * 60)
-        .catch(() => getTeamEvents(t.id, seasonId))
-        .catch(() => {
-          missing++;
-          return [] as EventRef[];
-        });
-      for (const e of events) {
-        const item = byEvent.get(e.id) ?? {
-          event: toInfo(e),
-          program: t.program,
-          timing: timingOf(e),
-          teams: [],
-        };
-        item.teams.push(t);
-        byEvent.set(e.id, item);
-      }
+    const { data } = await cachedDoc({
+      key: "school-events",
+      fresh,
+      ttl: () => 3600,
+      complete: (d: SchoolEventsResponse) => !d.missing && d.events.length > 0,
+      build: buildSchoolEvents,
     });
-
-    const rank = { live: 0, upcoming: 1, past: 2 } as const;
-    const events = [...byEvent.values()]
-      .map((it) => ({
-        ...it,
-        teams: it.teams.sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })),
-      }))
-      .sort((a, b) => {
-        if (a.timing !== b.timing) return rank[a.timing] - rank[b.timing];
-        const ta = new Date(a.event.start ?? 0).getTime();
-        const tb = new Date(b.event.start ?? 0).getTime();
-        return a.timing === "past" ? tb - ta : ta - tb; // past: newest first
-      });
-    return { generatedAt: Date.now(), events, missing };
+    return { ...data, events: byTiming(data.events) };
   });
+}
+
+async function buildSchoolEvents(): Promise<SchoolEventsResponse> {
+  const active = (await loadRoster()).filter((t) => t.registered);
+  const seasonByProgram = new Map<ProgramCode, number>();
+  for (const p of new Set(active.map((t) => t.program))) {
+    seasonByProgram.set(p, (await findCurrentSeason(findProgram(p)!.id)).id);
+  }
+
+  let missing = 0;
+  const byEvent = new Map<number, SchoolEventItem>();
+  await mapWithConcurrency(active, 4, async (t) => {
+    const seasonId = seasonByProgram.get(t.program)!;
+    // A read that fails (rate limit / timeout) falls back to the
+    // cached list — never drop a team from its event because of a blip.
+    const events = await getTeamEvents(t.id, seasonId, 0)
+      .catch(() => getTeamEvents(t.id, seasonId))
+      .catch(() => {
+        missing++;
+        return [] as EventRef[];
+      });
+    for (const e of events) {
+      const item = byEvent.get(e.id) ?? {
+        event: toInfo(e),
+        program: t.program,
+        timing: timingOf(e),
+        teams: [],
+      };
+      item.teams.push(t);
+      byEvent.set(e.id, item);
+    }
+  });
+
+  const events = [...byEvent.values()].map((it) => ({
+    ...it,
+    teams: it.teams.sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })),
+  }));
+  return { generatedAt: Date.now(), events, missing };
 }
 
 /* ───────────── results of the season ───────────── */

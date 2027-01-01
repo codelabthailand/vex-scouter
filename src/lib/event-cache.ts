@@ -1,4 +1,3 @@
-import { after } from "next/server";
 import {
   getDivisionRankings,
   getEvent,
@@ -10,7 +9,7 @@ import {
 import type { Award, EventRef, Match, Ranking, Skill, Team } from "@/lib/robotevents/schemas";
 import { DATA_AGE, timingOf } from "@/lib/school-match";
 import { mapWithConcurrency } from "@/lib/robotevents/pool";
-import { rest, supabaseConfigured } from "@/lib/supabase-rest";
+import { afterResponse, rest, supabaseConfigured } from "@/lib/supabase-rest";
 
 /*
  * Shared snapshot of one event's RobotEvents data in Supabase
@@ -110,7 +109,7 @@ function refreshLater(eventId: number, part: Part, event: EventRef | null, old: 
   const key = `${eventId}:${part}`;
   if (inFlight.has(key)) return;
   inFlight.add(key);
-  after(async () => {
+  afterResponse(async () => {
     try {
       if (await claim(eventId, part)) await refresh(eventId, part, event, old);
     } catch (e) {

@@ -256,6 +256,19 @@ export function timingOf(e: { start?: string | null; end?: string | null }, now 
   return "past";
 }
 
+/** Event rows with today's timing: live, next (soonest first), past (latest first). */
+export function byTiming<E extends { event: { start: string | null; end: string | null }; timing: Timing }>(items: E[]): E[] {
+  const order = { live: 0, upcoming: 1, past: 2 } as const;
+  return items
+    .map((e) => ({ ...e, timing: timingOf(e.event) }))
+    .sort((a, b) => {
+      if (a.timing !== b.timing) return order[a.timing] - order[b.timing];
+      const ta = new Date(a.event.start ?? 0).getTime();
+      const tb = new Date(b.event.start ?? 0).getTime();
+      return a.timing === "past" ? tb - ta : ta - tb;
+    });
+}
+
 /** "Excellence Award - High School (VRC/VEXU/VAIRC)" → drop the program list. */
 export const awardTitle = (title: string) => title.replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+/g, " ").trim();
 

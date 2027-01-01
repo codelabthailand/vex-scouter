@@ -9,7 +9,7 @@ import { useWatchlist } from "@/lib/watchlist";
 import { eventHref, useFollowedEvents } from "@/lib/followed-events";
 import { prefetchFavStats } from "@/lib/fav-stats";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
-import { TeamStatsBody, clearTeamStatsCache, selfRef, type TeamStatsTarget } from "@/components/TeamStats";
+import { TeamStatsBody, refreshTeamStats, selfRef, type TeamStatsTarget } from "@/components/TeamStats";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import type { SchoolEventDetail } from "@/lib/school";
 import { readLocal } from "@/lib/school-match";
@@ -65,10 +65,10 @@ export function SchoolTeamView({
     names: cached?.teamNames,
   };
 
-  // Pull to refresh: drop this team's cache and remount the body (refetch).
+  // Pull to refresh: remount the body; it asks for fresh data, the old stays visible.
   const [rev, setRev] = useState(0);
   const refresh = async () => {
-    clearTeamStatsCache(target);
+    refreshTeamStats(target);
     setRev((n) => n + 1);
     await new Promise((r) => setTimeout(r, 800));
   };

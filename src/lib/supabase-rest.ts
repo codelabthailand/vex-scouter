@@ -1,7 +1,18 @@
+import { after } from "next/server";
+
 /*
  * The one PostgREST client for the CodeLab Supabase (tables vexhub_*,
  * service role only). Plain fetch: no supabase-js dependency in vex-scout.
  */
+
+/** Run after the response was sent (right away when there is no request: scripts). */
+export function afterResponse(work: () => Promise<void>): void {
+  try {
+    after(work);
+  } catch {
+    void work();
+  }
+}
 
 export function supabaseConfigured(): boolean {
   return !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_KEY);

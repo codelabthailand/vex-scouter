@@ -1,7 +1,29 @@
+import { cachedDoc } from "@/lib/doc-cache";
 import { reGetAllPaged } from "./client";
 import { SeasonSchema } from "./schemas";
 
 export const V5RC_PROGRAM_ID = 1;
+
+type Season = { id: number; name: string };
+const HOUR = 3600_000;
+const known = new Map<number, { at: number; season: Season }>();
+
+/**
+ * The season we are in. Nearly every screen asks for it BEFORE reading its own
+ * stored data, so it is stored too (memory 1 h → Supabase 1 day): a RobotEvents
+ * rate limit here used to hang screens whose data we already had.
+ */
+export async function findCurrentSeason(programId: number): Promise<Season> {
+  const hit = known.get(programId);
+  if (hit && Date.now() - hit.at < HOUR) return hit.season;
+  const { data } = await cachedDoc({
+    key: `current-season:${programId}`,
+    ttl: () => 86400,
+    build: () => askCurrentSeason(programId),
+  });
+  known.set(programId, { at: Date.now(), season: data });
+  return data;
+}
 
 // Pick the most relevant season for scouting right now:
 //   1. If a season is currently active (today within start..end), use it.
@@ -10,9 +32,7 @@ export const V5RC_PROGRAM_ID = 1;
 //      off-season months instead of jumping to a future season with no data.
 //   3. Only if every known season is still in the future, fall back to the
 //      earliest upcoming one.
-export async function findCurrentSeason(
-  programId: number,
-): Promise<{ id: number; name: string }> {
+async function askCurrentSeason(programId: number): Promise<Season> {
   const seasons = await reGetAllPaged(
     "/seasons",
     { "program[]": programId },

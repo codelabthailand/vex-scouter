@@ -9,7 +9,7 @@ import { useFavorites } from "@/lib/favorites";
 import { loadCodelabTeams, storedCodelabTeams } from "@/lib/codelab-teams";
 import { useMonitorText } from "@/lib/i18n/monitor";
 import { SCHOOL_PROGRAMS, type SchoolTeam } from "@/lib/school";
-import type { TeamSearchResult } from "@/app/api/school/team-search/route";
+import type { TeamSearchResult } from "@/lib/team-search";
 import type { ProgramCode } from "@/lib/robotevents/programs";
 import { ProgramLogo } from "./parts";
 

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { loadEventData } from "@/lib/event-cache";
-import { matchStarted, playOrder, queueFor, summarizeSkills } from "@/lib/school-match";
+import { matchStarted, playOrder, queueFor, summarizeSkills, timingOf } from "@/lib/school-match";
 import { lookupTeamsByNumbers } from "@/lib/robotevents/teams";
 import { findProgram } from "@/lib/robotevents/programs";
 import { buildPredictModels } from "@/lib/predict";
@@ -28,7 +28,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const mark = (name: string, from: number) => marks.push(`${name};dur=${Date.now() - from}`);
 
   try {
-    const data = await loadEventData(eventId);
+    const data = await loadEventData(eventId, { fresh: url.searchParams.get("fresh") === "1" });
     mark("event-data", t0);
 
     let teamId: number | null = null;
@@ -98,7 +98,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
     mark("total", t0);
     return NextResponse.json(
-      { teamId, matches, teamInfo, skills, queue, predict },
+      { teamId, matches, teamInfo, skills, queue, predict, timing: timingOf(data.event) },
       { headers: { "Server-Timing": marks.join(", ") } },
     );
   } catch (err) {

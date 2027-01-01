@@ -9,7 +9,7 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { TeamChip } from "@/components/TeamChip";
 import { useMonitorText } from "@/lib/i18n/monitor";
 import { readLocal, writeLocal } from "@/lib/school-match";
-import type { TeamSearchResult } from "@/app/api/school/team-search/route";
+import type { TeamSearchResult } from "@/lib/team-search";
 import { EventGroups, EventRow } from "./SchoolEventsView";
 import { teamScreenHref } from "@/components/TeamStats";
 import { ProgramLogo } from "./parts";

@@ -30,7 +30,8 @@ export const AwardSchema = z.object({
   teamWinners: z
     .array(
       z.object({
-        division: z.object({ id: z.number(), name: z.string().optional() }).nullable().optional(),
+        // An award of the whole event comes as { id: null, name: null }.
+        division: z.object({ id: z.number().nullable(), name: z.string().nullable().optional() }).nullable().optional(),
         team: z.object({ id: z.number(), name: z.string().optional() }),
       }),
     )

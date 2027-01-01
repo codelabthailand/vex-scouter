@@ -15,6 +15,9 @@ export class RobotEventsError extends Error {
   }
 }
 
+/** Rate limited: hammering makes the block longer. Give up soon, the stored copy is shown. */
+const MAX_LIMITED_RETRIES = 2;
+
 type FetchOpts = {
   revalidate?: number;
   tags?: string[];
@@ -84,7 +87,7 @@ async function rawFetch(url: string, opts: FetchOpts): Promise<Response> {
 
       if (res.status === 429 || res.status === 403) {
         console.warn(`[RE] ${res.status} ${url.slice(0, 120)} — retry ${attempt + 1}/${maxRetries}`);
-        if (attempt >= maxRetries) {
+        if (attempt >= Math.min(maxRetries, MAX_LIMITED_RETRIES)) {
           const body = await res.text().catch(() => "");
           throw new RobotEventsError(res.status, `RE API ${res.status}: ${body.slice(0, 200)}`, url);
         }
@@ -94,7 +97,8 @@ async function rawFetch(url: string, opts: FetchOpts): Promise<Response> {
           : null;
         const base = res.status === 403 ? 2000 : 1500;
         const backoff = Math.min(base * 2 ** attempt + Math.random() * 1500, 20_000);
-        const delay = retryAfterMs ?? backoff;
+        // They answer "retry-after: 0" while blocking us: always leave a gap.
+        const delay = Math.max(retryAfterMs ?? 0, backoff);
         await sleep(delay);
         attempt++;
         continue;
