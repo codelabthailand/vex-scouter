@@ -33,4 +33,4 @@
 
 Closing a topic: 0 open items in its doing file → move the section to `jobs/done/<YYYY-MM>.md`, delete the doing file. Follow-ups, owner checks and UAT cases never keep a topic open. Every report ends with one line: ✅ ปิดจ๊อบได้ · ⏳ ปิดได้หลัง <x> · ❌ ยังเหลือ N ข้อ.
 
-## Size: 10 files · biggest: `knowledge/monitor-app.md` 8 KB · `features/app-features.md` 2 KB · `knowledge/excellence-study.md` 2 KB
+## Size: 11 files · biggest: `knowledge/monitor-app.md` 8 KB · `features/app-features.md` 2 KB · `jobs/doing/excellence.md` 2 KB
