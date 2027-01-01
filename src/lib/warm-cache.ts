@@ -16,32 +16,23 @@ export async function warmCache(): Promise<string | null> {
   if (!supabaseConfigured()) return null;
   const teams = (await loadRoster()).filter((t) => t.registered);
 
-  const seasons = await goodKeys("season:");
-  const todo: { number: string; program: string; key: string }[] = [];
+  const todo: { key: string; run: () => Promise<unknown> }[] = [];
+  const [seasons, searches] = await Promise.all([goodKeys("season:"), goodKeys("search:")]);
   for (const t of teams) {
     const season = await findCurrentSeason(findProgram(t.program)!.id);
     const key = seasonKey(t.number, t.program, season.id);
-    if (!seasons.has(key)) todo.push({ number: t.number, program: t.program, key });
+    if (!seasons.has(key)) todo.push({ key, run: () => loadTeamSeason(t.number, t.program, { fresh: true }) });
+    if (!searches.has(searchKey(t.number))) todo.push({ key: searchKey(t.number), run: () => searchTeam(t.number) });
   }
-  // Any of them, not the first: one team that keeps failing must not block the rest.
-  const next = todo[Math.floor(Math.random() * todo.length)];
-  if (next) {
-    await loadTeamSeason(next.number, next.program, { fresh: true });
-    return next.key;
-  }
-
-  const searches = await goodKeys("search:");
-  const search = teams.find((t) => !searches.has(searchKey(t.number)));
-  if (search) {
-    await searchTeam(search.number);
-    return searchKey(search.number);
-  }
-
   const { events } = await getSchoolEvents();
   const rows = (await rest("vexhub_event_cache?part=eq.matches&select=event_id")) as { event_id: number }[];
   const stored = new Set(rows.map((r) => r.event_id));
-  const event = events.find((e) => !stored.has(e.event.id));
-  if (!event) return null;
-  await loadEventData(event.event.id);
-  return `event:${event.event.id}`;
+  for (const { event } of events)
+    if (!stored.has(event.id)) todo.push({ key: `event:${event.id}`, run: () => loadEventData(event.id) });
+
+  // Any of them, not the first: one that keeps failing must not block the rest.
+  const next = todo[Math.floor(Math.random() * todo.length)];
+  if (!next) return null;
+  await next.run();
+  return next.key;
 }

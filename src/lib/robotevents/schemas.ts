@@ -20,23 +20,25 @@ export const TeamSchema = z.object({
 });
 export type Team = z.infer<typeof TeamSchema>;
 
+/** Lists with gaps arrive as { "1": … } instead of […]. */
+const list = <T extends z.ZodTypeAny>(item: T) =>
+  z.preprocess((v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.values(v) : v), z.array(item));
+
 export const AwardSchema = z.object({
   id: z.number(),
   title: z.string(),
   event: z.object({ id: z.number(), name: z.string() }).nullable().optional(),
-  qualifications: z.array(z.string()).optional(),
+  qualifications: list(z.string()).optional(),
   /** Display order at the event (1 = top award). */
   order: z.number().nullable().optional(),
-  teamWinners: z
-    .array(
-      z.object({
-        // An award of the whole event comes as { id: null, name: null }.
-        division: z.object({ id: z.number().nullable(), name: z.string().nullable().optional() }).nullable().optional(),
-        team: z.object({ id: z.number(), name: z.string().optional() }),
-      }),
-    )
-    .optional(),
-  individualWinners: z.array(z.string()).optional(),
+  teamWinners: list(
+    z.object({
+      // An award of the whole event comes as { id: null, name: null }.
+      division: z.object({ id: z.number().nullable(), name: z.string().nullable().optional() }).nullable().optional(),
+      team: z.object({ id: z.number(), name: z.string().optional() }),
+    }),
+  ).optional(),
+  individualWinners: list(z.string()).optional(),
 });
 export type Award = z.infer<typeof AwardSchema>;
 
