@@ -24,13 +24,13 @@
 ### jobs/doing/
 | File | KB | Sections | About |
 |---|---|---|---|
-| [excellence.md](jobs/doing/excellence.md) | 2 | 2 | Who can still win the Excellence Award at an event, and the season study behind it. |
-| [vex-hub-journey.md](jobs/doing/vex-hub-journey.md) | 1 | 2 | - [x] Events tab opens the live event, big date tiles, one water loader, switch for alerts (live) |
+| [excellence.md](jobs/doing/excellence.md) | 1 | 2 | Who can still win the Excellence Award at an event, and the season study behind it. |
 
 ### jobs/done/
 | File | KB | Sections | About |
 |---|---|---|---|
 | [2026-12.md](jobs/done/2026-12.md) | 1 | 1 | Finished topics, newest first. |
+| [2027-01.md](jobs/done/2027-01.md) | 1 | 1 | Finished topics, newest first. |
 
 ### knowledge/
 | File | KB | Sections | About |
