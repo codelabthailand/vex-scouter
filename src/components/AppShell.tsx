@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { eventHref, pickLive, useFollowedEvents } from "@/lib/followed-events";
 import { useTabMemory } from "@/lib/tab-memory";
 import { ChevronRight, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -138,8 +139,15 @@ function BottomTabBar() {
   useFixedReanchor();
   const pathname = usePathname();
   const { t } = useMonitorText();
+  const followed = useFollowedEvents();
+  const liveEvent = useMemo(() => {
+    const now = pickLive(followed);
+    return now && { ids: followed.filter((e) => e.timing === "live").map((e) => e.event.id), href: eventHref(now) };
+    // pathname: opening another live event changes which one is "last".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [followed, pathname]);
   // Each tab remembers its last screen; tapping the active tab → its root.
-  const tabs = useTabMemory(PRIMARY_NAV, pathname, TOOLS_NAV);
+  const tabs = useTabMemory(PRIMARY_NAV, pathname, TOOLS_NAV, liveEvent);
   const [more, setMore] = useState(false);
   return (
     <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-lg bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_var(--border)]">

@@ -12,6 +12,7 @@ export default async function SchoolEventPage(props: {
   return (
     <AppShell maxWidth="app" bare>
       <SchoolEventView
+        key={`${eventId}:${track ?? ""}:${team ?? ""}`} // another event = a fresh screen
         eventId={Number(eventId)}
         team={team?.toUpperCase() ?? null}
         initialTab={tab ?? null}

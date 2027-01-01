@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useWatchlist } from "@/lib/watchlist";
 import { mapWithConcurrency } from "@/lib/robotevents/pool";
-import type { SchoolEventItem } from "@/lib/school";
-import { favKey, prefetchFavStats, readFavStats, type FavEntry } from "@/lib/fav-stats";
+import { favKey, mergeEvents, prefetchFavStats, readFavStats, type FavEntry } from "@/lib/fav-stats";
 
 /*
  * Favorites = THE list of followed teams for the whole app (Monitor,
@@ -48,17 +47,7 @@ export function useFavoriteEvents() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, items]);
 
-  const events = useMemo(() => {
-    const byId = new Map<number, SchoolEventItem>();
-    for (const it of items) {
-      for (const e of entries[favKey(it.program, it.teamNumber)]?.events ?? []) {
-        const cur = byId.get(e.event.id) ?? { ...e, teams: [] };
-        for (const tm of e.teams) if (!cur.teams.some((x) => x.number === tm.number)) cur.teams.push(tm);
-        byId.set(e.event.id, cur);
-      }
-    }
-    return [...byId.values()];
-  }, [items, entries]);
+  const events = useMemo(() => mergeEvents(items, entries), [items, entries]);
 
   return { items, mounted, events, loading, reload: () => load(true) };
 }

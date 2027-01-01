@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useMonitorText } from "@/lib/i18n/monitor";
 import { Star } from "lucide-react";
 import { useWatchlist } from "@/lib/watchlist";
+import { eventHref, useFollowedEvents } from "@/lib/followed-events";
 import { prefetchFavStats } from "@/lib/fav-stats";
 import { TeamChip, type TeamRef } from "@/components/TeamChip";
 import { TeamStatsBody, clearTeamStatsCache, selfRef, type TeamStatsTarget } from "@/components/TeamStats";
@@ -51,6 +52,9 @@ export function SchoolTeamView({
     const id = requestAnimationFrame(() => setMounted(true));
     return () => cancelAnimationFrame(id);
   }, []);
+  // The whole event follows ALL my teams there, not only this one.
+  const followed = useFollowedEvents().find((e) => e.event.id === eventId && e.teams.some((x) => x.number === number));
+  const wholeEvent = followed ? eventHref(followed) : `/monitor/${eventId}?track=${encodeURIComponent(number)}`;
   const starred = mounted && has(number, program);
   const target: TeamStatsTarget = {
     number,
@@ -73,7 +77,7 @@ export function SchoolTeamView({
     <PullToRefresh onRefresh={refresh}>
       <div data-program={program}>
       <AppHeader
-        back={back ?? `/monitor/${eventId}?track=${encodeURIComponent(number)}`}
+        back={back ?? wholeEvent}
         action={
           <button
             type="button"
@@ -99,7 +103,7 @@ export function SchoolTeamView({
         subtitle={[selfRef(target, roster).org, cached?.event.name].filter(Boolean).join(" · ") || undefined}
       />
       <Link
-        href={wholeEventHref(eventId, number, back)}
+        href={wholeEventHref(eventId, wholeEvent, back)}
         className="mb-3 inline-block text-sm text-primary hover:underline"
       >
         {t.wholeEvent} →
@@ -113,9 +117,9 @@ export function SchoolTeamView({
 /**
  * "Whole event": came from this event's screen → that same screen (same
  * followed teams) on the Matches tab; otherwise (search, Favorites, a shared
- * link) → the event following this team.
+ * link) → the event with the followed teams, or just this one.
  */
-function wholeEventHref(eventId: number, number: string, back?: string): string {
+function wholeEventHref(eventId: number, wholeEvent: string, back?: string): string {
   if (back) {
     const u = new URL(back, "http://x");
     if (u.pathname === `/monitor/${eventId}`) {
@@ -123,5 +127,5 @@ function wholeEventHref(eventId: number, number: string, back?: string): string 
       return u.pathname + u.search;
     }
   }
-  return `/monitor/${eventId}?track=${encodeURIComponent(number)}&tab=matches`;
+  return `${wholeEvent}&tab=matches`;
 }

@@ -13,6 +13,7 @@ import type { ProgramCode } from "@/lib/robotevents/programs";
 import { SCHOOL_PROGRAMS, type SchoolEventItem } from "@/lib/school";
 import { readLocal, writeLocal } from "@/lib/school-match";
 import { useFavoriteEvents } from "@/lib/favorites";
+import { eventHref, pickLive } from "@/lib/followed-events";
 import { Flag } from "@/components/Flag";
 import { DateTile, LiveDot, ProgramTabs } from "./parts";
 import { PullToRefresh } from "@/components/PullToRefresh";
@@ -26,8 +27,9 @@ const TAB_KEY = "vex-scout:school-program";
  * Monitor home: events of your FAVORITE teams (live first, then next, past
  * folded), VEX IQ / V5 tabs. Favorites are the one list for the whole app;
  * an event opens the live monitor following those teams (?track=).
+ * During an event this address opens it straight away (lib/followed-events).
  */
-export function SchoolEventsView() {
+export function SchoolEventsView({ list: listOnly = false }: { /** ?list=1: stay on the list during an event */ list?: boolean }) {
   const { t } = useMonitorText();
   const { items, mounted, events, loading, reload } = useFavoriteEvents();
   const { settings, ready } = useMonitorSettings();
@@ -37,6 +39,11 @@ export function SchoolEventsView() {
     if (ready && mounted && !settings.onboarded && !items.length)
       router.replace("/teams");
   }, [ready, mounted, settings.onboarded, items.length, router]);
+  const openNow = listOnly ? null : pickLive(events);
+  const openHref = openNow && eventHref(openNow);
+  useEffect(() => {
+    if (openHref) router.replace(openHref);
+  }, [openHref, router]);
   const [program, setProgram] = useState<ProgramCode>("VIQRC");
 
   useEffect(() => {
@@ -69,6 +76,8 @@ export function SchoolEventsView() {
     ]),
   ) as Record<ProgramCode, number>;
   const list = events.filter((e) => e.program === program);
+
+  if (openHref) return <LoadingState size="md" label={t.loadingEvent} />;
 
   return (
     <PullToRefresh onRefresh={reload}>
@@ -115,7 +124,7 @@ export function SchoolEventsView() {
                 <EventRow
                   key={e.event.id}
                   item={e}
-                  href={`/monitor/${e.event.id}?track=${e.teams.map((x) => encodeURIComponent(x.number)).join(",")}`}
+                  href={eventHref(e)}
                   t={t}
                 />
               )}

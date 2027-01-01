@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorAlert } from "@/components/ui/error-alert";
@@ -22,7 +23,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { AllTeamsView, AwardsView, BracketView, FinalsView, MatchesView, RankTable, SkillsTable, TimeView } from "./event-tabs";
 import { ExcellenceView } from "./ExcellenceView";
 import { AppHeader } from "@/components/AppHeader";
-import { RefreshCw } from "lucide-react";
+import { CalendarDays, RefreshCw } from "lucide-react";
+import { EVENT_LIST_HREF, eventHref, rememberEvent, useFollowedEvents } from "@/lib/followed-events";
 import { Flag } from "@/components/Flag";
 import { ChevronDown, ChevronRight, Clock, LayoutGrid } from "lucide-react";
 import { teamScreenHref } from "@/components/TeamStats";
@@ -109,6 +111,14 @@ export function SchoolEventView({
   }, [cacheKey, load]);
 
   const live = data?.timing === "live";
+  // One of my live events: the Events tab keeps opening it until it is over.
+  const router = useRouter();
+  const followed = useFollowedEvents();
+  const liveEvents = followed.filter((e) => e.timing === "live");
+  const mine = liveEvents.some((e) => e.event.id === eventId);
+  useEffect(() => {
+    if (mine) rememberEvent(eventId);
+  }, [mine, eventId]);
   // Excellence contenders are read as "right now": opening them asks for new numbers at once.
   const pickTab = (next: EventTab) => {
     setTab(next);
@@ -151,7 +161,14 @@ export function SchoolEventView({
     <PullToRefresh onRefresh={() => load(true)}>
     <div className="space-y-3" data-program={data?.program}>
       <AppHeader
-        back="/monitor"
+        back={EVENT_LIST_HREF}
+        action={
+          mine && (
+            <Link href={EVENT_LIST_HREF} className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold hover:bg-muted">
+              <CalendarDays className="h-4 w-4" /> {t.otherEventsShort}
+            </Link>
+          )
+        }
         title={data?.event.name ?? t.loadingEvent}
         subtitle={
           data && (
@@ -162,7 +179,8 @@ export function SchoolEventView({
                 </span>
               )}
               {fmtRange(data.event.start, data.event.end, t.locale)}
-              {(data.event.city || data.event.country) && (
+              {/* No room for the place next to the "other events" button. */}
+              {!mine && (data.event.city || data.event.country) && (
                 <>
                   {" · "}
                   <Flag country={data.event.country} className="h-3 w-[1.125rem]" />
@@ -173,6 +191,26 @@ export function SchoolEventView({
           )
         }
       />
+
+      {/* Two events on the same days (IQ + V5): switch without the list. */}
+      {mine && liveEvents.length > 1 && (
+        <FilterPills
+          value={eventId}
+          onChange={(id) => {
+            const e = liveEvents.find((x) => x.event.id === id);
+            if (e && id !== eventId) router.replace(eventHref(e));
+          }}
+          options={liveEvents.map((e) => ({
+            value: e.event.id,
+            label: (
+              <span className="inline-flex items-center gap-2">
+                <ProgramLogo program={e.program} className="h-6" />
+                {[...new Set(e.teams.map((x) => t.grade(x.grade)))].filter(Boolean).join(" · ")}
+              </span>
+            ),
+          }))}
+        />
+      )}
 
       {error && !data && <ErrorAlert message={error} size="md" />}
       {!data && !error && <LoadingState size="md" label={t.loadingEvent} />}

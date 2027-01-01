@@ -1,7 +1,8 @@
 "use client";
 
 import type { SchoolEventItem } from "@/lib/school";
-import { readLocal, writeLocal } from "@/lib/school-match";
+import { readLocal, timingOf, writeLocal } from "@/lib/school-match";
+import type { WatchedTeam } from "@/lib/watchlist";
 
 /*
  * Favorites: each starred team's events (live / next / past), kept on this
@@ -17,7 +18,25 @@ export type FavEntry = { at: number; events: SchoolEventItem[] };
 export const favKey = (program: string, number: string) => `${program}:${number.toUpperCase()}`;
 
 export function readFavStats(): Record<string, FavEntry> {
-  return readLocal<Record<string, FavEntry>>(KEY) ?? {};
+  const all = readLocal<Record<string, FavEntry>>(KEY) ?? {};
+  // Live / next / past by today's date, not by the day the copy was stored.
+  for (const e of Object.values(all)) e.events = e.events.map((x) => ({ ...x, timing: timingOf(x.event) }));
+  return all;
+}
+
+/** Sent on window when a team's stored events change. */
+export const FAV_EVENTS_CHANGED = "vex-scout:fav-events-changed";
+
+/** One row per event with every followed team in it. */
+export function mergeEvents(items: WatchedTeam[], entries: Record<string, FavEntry>): SchoolEventItem[] {
+  const byId = new Map<number, SchoolEventItem>();
+  for (const it of items)
+    for (const e of entries[favKey(it.program, it.teamNumber)]?.events ?? []) {
+      const cur = byId.get(e.event.id) ?? { ...e, teams: [] };
+      for (const tm of e.teams) if (!cur.teams.some((x) => x.number === tm.number)) cur.teams.push(tm);
+      byId.set(e.event.id, cur);
+    }
+  return [...byId.values()];
 }
 
 const inflight = new Map<string, Promise<FavEntry | null>>();
@@ -37,6 +56,7 @@ export function prefetchFavStats(program: string, number: string, force = false)
         (search.results ?? []).find((x: { team: { program: string } }) => x.team.program === program)?.events ?? [];
       const entry: FavEntry = { at: Date.now(), events };
       writeLocal(KEY, { ...readFavStats(), [k]: entry });
+      window.dispatchEvent(new Event(FAV_EVENTS_CHANGED));
       return entry;
     })
     .catch(() => null)
